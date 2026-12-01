@@ -1,0 +1,94 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.hydraloop.matter",
+  "version": "1.0.0",
+  "compatibility": ">=12.4.0",
+  "sdk": 3,
+  "runtime": "nodejs",
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "Hydraloop",
+    "nl": "Hydraloop"
+  },
+  "description": {
+    "en": "Monitor and control your Hydraloop water recycling system over the network via Matter. Shows the reusable water tank level and leak alarm, with the full Hydraloop data mapping on top.",
+    "nl": "Bekijk en bedien je Hydraloop waterrecycling-systeem over het netwerk via Matter. Toont het niveau van de herbruikbare watertank en het lekalarm, met de volledige Hydraloop-datamapping er bovenop."
+  },
+  "category": [
+    "appliances"
+  ],
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/app-small.png",
+    "large": "/assets/images/app-large.png",
+    "xlarge": "/assets/images/app-xlarge.png"
+  },
+  "author": {
+    "name": "Pieter Bruining",
+    "email": "p.bruining@gmail.com"
+  },
+  "brandColor": "#2176d6",
+  "drivers": [
+    {
+      "name": {
+        "en": "Hydraloop (Matter)",
+        "nl": "Hydraloop (Matter)"
+      },
+      "compatibility": "local",
+      "class": "sensor",
+      "pairing": true,
+      "images": {
+        "small": "/assets/images/small.png",
+        "large": "/assets/images/large.png",
+        "xlarge": "/assets/images/xlarge.png"
+      },
+      "capabilities": [
+        "alarm_water",
+        "measure_content_volume"
+      ],
+      "capabilitiesOptions": {
+        "measure_content_volume": {
+          "decimals": 1
+        }
+      },
+      "settings": [
+        {
+          "type": "number",
+          "id": "tank_capacity",
+          "label": {
+            "en": "T3 tank capacity (liters)",
+            "nl": "Inhoud T3 tank (liter)"
+          },
+          "description": {
+            "en": "Usable volume of the T3 tank in liters, used to convert the tank level percentage to liters. H300: about 117 liters, H600: about 280 liters.",
+            "nl": "Bruikbare inhoud van de T3 tank in liter, gebruikt om het tankniveau in procenten om te rekenen naar liter. H300: circa 117 liter, H600: circa 280 liter."
+          },
+          "default": 117,
+          "min": 1,
+          "max": 1000
+        }
+      ],
+      "id": "hydraloop-matter",
+      "pair": [
+        {
+          "id": "pincode",
+          "template": "pincode",
+          "options": {
+            "type": "text",
+            "length": 256,
+            "title": {
+              "en": "Pair your Hydraloop",
+              "nl": "Koppel je Hydraloop"
+            },
+            "hint": {
+              "en": "Enter the 11-digit Matter pairing code of your Hydraloop, or the full QR setup payload starting with \"MatterSetupCode://\".\n\nMake sure the Hydraloop is connected to the same network as your Homey (Ethernet or Wi-Fi). If the Hydraloop is already paired to another Matter controller, open a 5-minute commissioning window on the device first (Hydraloop Device Manager: Matter > Commissioning, or USB serial command 'E').\n\nThis can take a couple of minutes. Keep this screen open until the Hydraloop appears in Homey.",
+              "nl": "Voer de 11-cijferige Matter-pairingcode van je Hydraloop in, of de volledige QR setup payload die begint met \"MatterSetupCode://\".\n\nZorg dat de Hydraloop op hetzelfde netwerk zit als je Homey (Ethernet of Wi-Fi). Is de Hydraloop al gekoppeld aan een andere Matter-controller, open dan eerst een commissingvenster van 5 minuten op het apparaat (Hydraloop Device Manager: Matter > Commissioning, of USB-serialel commando 'E').\n\nDit kan een paar minuten duren. Houd dit scherm open totdat de Hydraloop in Homey verschijnt."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "pair.intro": "Connect your Hydraloop to Homey over the network via Matter.\n\n1. Make sure the Hydraloop is on the same network as your Homey (Ethernet or Wi-Fi) and is running Matter firmware.\n2. If the Hydraloop is not yet commissioned to any Matter fabric, it can be discovered directly. If it is already paired to another controller (for example Homey's built-in Matter support), open a commissioning window on the device for 5 minutes.\n3. Find the Matter pairing code of the device (the 11-digit manual pairing code, or the full QR setup payload starting with \"MatterSetupCode://\").\n4. Enter the code below and press Pair.",
+  "pair.code.label": "Matter pairing code",
+  "pair.code.info": "Enter the 11-digit Matter manual pairing code or the complete \"MatterSetupCode://...\" QR payload of the Hydraloop.",
+  "pair.connecting": "Commissioning the Hydraloop over Matter... This takes up to a couple of minutes. Make sure the device is reachable on the network and, if it is already commissioned, that its commissioning window is open.",
+  "pair.failed": "Commissioning failed. Check that the Hydraloop is on the same network and that the pairing code is correct. If the device is already commissioned to another controller, open a commissioning window on the device first and try again."
+}

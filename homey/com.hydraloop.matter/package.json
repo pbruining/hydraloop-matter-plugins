@@ -1,0 +1,15 @@
+{
+  "name": "com.hydraloop.matter",
+  "version": "1.0.0",
+  "main": "app.js",
+  "description": "Homey app for the Hydraloop water recycling system over Matter (network).",
+  "scripts": {
+    "lint": "eslint --ext .js --ignore-path .gitignore ."
+  },
+  "dependencies": {
+    "@project-chip/matter-node.js": "0.12.6"
+  },
+  "devDependencies": {
+    "@types/homey": "npm:homey-apps-sdk-v3-types@^1.8.4"
+  }
+}

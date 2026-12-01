@@ -1,0 +1,8 @@
+node_modules/
+.tmp/
+*.log
+Dockerfile
+
+
+# Added by Homey CLI
+/.homeybuild/
