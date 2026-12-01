@@ -1,0 +1,25 @@
+{
+  "title": "Hydraloop Matter",
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tank calibration",
+        "data": {"tank_profile": "Hydraloop hardware version"}
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select your Hydraloop ECU",
+        "data": {
+          "ecu": "Commissioned ECU"
+        }
+      }
+    },
+    "abort": {
+      "no_devices": "Pair the Hydraloop ECU with the Matter integration and re-interview it after updating its firmware.",
+      "already_configured": "This ECU is already configured."
+    }
+  }
+}

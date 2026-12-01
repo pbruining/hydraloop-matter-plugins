@@ -1,0 +1,14 @@
+{
+  "domain": "hydraloop_matter",
+  "name": "Hydraloop Matter",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "matter",
+    "frontend"
+  ],
+  "documentation": "https://www.home-assistant.io/integrations/matter/",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "version": "1.3.1"
+}

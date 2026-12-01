@@ -1,0 +1,22 @@
+# Home Assistant secrets and local state
+secrets.yaml
+.storage/
+
+# Local databases and logs
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.log.*
+logs/
+
+# Python caches
+__pycache__/
+*.py[co]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
