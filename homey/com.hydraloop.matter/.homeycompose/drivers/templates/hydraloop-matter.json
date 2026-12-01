@@ -17,7 +17,8 @@
     "measure_content_volume",
     "measure_tank_level",
     "meter_water",
-    "onoff"
+    "onoff",
+    "measure_tank_level_t3"
   ],
   "capabilitiesOptions": {
     "measure_content_volume": {

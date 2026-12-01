@@ -156,7 +156,8 @@
         "measure_content_volume",
         "measure_tank_level",
         "meter_water",
-        "onoff"
+        "onoff",
+        "measure_tank_level_t3"
       ],
       "capabilitiesOptions": {
         "measure_content_volume": {
@@ -237,6 +238,28 @@
       "desc": {
         "en": "Combined fill level of all tanks",
         "nl": "Combined vulstand van alle tanks"
+      },
+      "units": {
+        "en": "%",
+        "nl": "%"
+      },
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "measure_tank_level_t3": {
+      "type": "number",
+      "title": {
+        "en": "Lower tank level",
+        "nl": "Onderste tank niveau"
+      },
+      "desc": {
+        "en": "Fill level of the lower tank",
+        "nl": "Vulstand van de onderste tank"
       },
       "units": {
         "en": "%",

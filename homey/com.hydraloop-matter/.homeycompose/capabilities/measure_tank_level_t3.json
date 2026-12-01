@@ -1,0 +1,13 @@
+{
+  "type": "number",
+  "title": { "en": "Lower tank level", "nl": "Onderste tank niveau" },
+  "desc": { "en": "Fill level of the lower tank", "nl": "Vulstand van de onderste tank" },
+  "units": { "en": "%", "nl": "%" },
+  "min": 0,
+  "max": 100,
+  "step": 1,
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

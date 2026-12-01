@@ -362,8 +362,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         ? [...currentCodes].some((code) => code !== FAULT_CODES.waterLeak)
         : false;
 
-      // --- Process tank volume (T1 + T2) ------------------------------
+      // --- Process tank volume (T1 + T2) + combined level (% + H600 B-side) ----
       let volume = null;
+      let combinedPercent = null;
       const profile = this.getTankProfile();
       const sides = [];
       for (const endpoint of [ENDPOINTS.tankT2, ENDPOINTS.tankT2SideB]) {
@@ -381,8 +382,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         }
       }
       if (sides.length > 0) {
-                        const readings = tankReadings(data, sides, profile);
+        const readings = tankReadings(data, sides, profile);
         volume = readings.details.leveled_liters;
+        combinedPercent = readings.percent;
         if (volume === undefined || volume === null) {
           this.log(
             'Process tank cluster present but no leveled volume data yet; ' +
@@ -421,10 +423,29 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // --- Extended device data (stored for flow cards & getDeviceData) ---
       this.storeExtendedData(data, faults, currentCodes, totalLiters, cloudState);
 
-      // --- Combined tank level as a percentage capability ------------------
-      const combinedPercent = this.extendedData['combined_tank_level_percent'];
+      // --- Combined T1+T2 tank level (% with H600 B-side) ------------------
+      // Prefer the calibrated combined percent from tankReadings (which averages
+      // the H600 B-side when present); fall back to the crude stored value.
       if (typeof combinedPercent === 'number') {
-        this.setCapabilitySafe('measure_tank_level', combinedPercent);
+        this.extendedData['combined_tank_level_percent'] = combinedPercent;
+      }
+      const finalCombined = this.extendedData['combined_tank_level_percent'];
+      if (typeof finalCombined === 'number') {
+        this.setCapabilitySafe('measure_tank_level', finalCombined);
+      }
+
+      // --- Lower tank level (T3) --------------------------------------------
+      const t3Percent = this.extendedData['tank_t3_percent'];
+      if (typeof t3Percent === 'number') {
+        this.setCapabilitySafe('measure_tank_level_t3', t3Percent);
+      }
+
+      if (!this.tankValuesLogged) {
+        this.tankValuesLogged = true;
+        this.log(
+          `Tank levels: T1+T2 combined=${finalCombined} ` +
+            `T3=${t3Percent} volume=${volume}`,
+        );
       }
 
       // --- Identification (log once) -------------------------------------
@@ -632,6 +653,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   async setCapabilitySafe(capabilityId, value) {
+    // Skip capabilities the device does not have (e.g. a device that predates a
+    // newly added capability) instead of logging an error on every poll.
+    if (typeof this.hasCapability === "function" && !this.hasCapability(capabilityId)) {
+      if (!this.missingCapLogged) this.missingCapLogged = {};
+      if (!this.missingCapLogged[capabilityId]) {
+        this.missingCapLogged[capabilityId] = true;
+        this.log(`Device lacks capability ${capabilityId}; skipping until the device is re-added`);
+      }
+      return;
+    }
     try {
       await this.setCapabilityValue(capabilityId, value);
     } catch (error) {
