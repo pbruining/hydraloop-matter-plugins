@@ -177,7 +177,10 @@ class MatterController {
     MatterController.registerNodeJsPlatform();
     MatterController.registerHydraloopModel();
 
-    this.storage = new FileJsonStorage(path.join(this.dataDir, 'matter-fabric.json'));
+    this.storage = new FileJsonStorage(
+      path.join(this.dataDir, 'matter-fabric.json'),
+      (msg) => this.log(msg),
+    );
     this.storage.initialize();
     this.storageManager = new StorageManager(this.storage);
     await this.storageManager.initialize();
@@ -301,6 +304,36 @@ class MatterController {
 
     this.log(`Hydraloop commissioned as node ${nodeId}`);
     return nodeId;
+  }
+
+  /**
+   * List the node ids currently in the fabric by reading the persisted
+   * storage. matter.js does not expose a public "list nodes" API on the
+   * CommissioningController, but the node store keys follow a fixed, known
+   * pattern (<uniqueStorageKey>.MatterController.node-<id>), so this is a
+   * reliable way to enumerate them (e.g. to adopt nodes that were
+   * commissioned before a crash or an app update).
+   *
+   * @returns {string[]} node ids (as strings).
+   */
+  listNodeIds() {
+    const file = path.join(this.dataDir, 'matter-fabric.json');
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const allKeys = Object.keys(raw);
+      const prefix = 'hydraloop-homey-controller.MatterController.node-';
+      // Only the bare node key (no further dot segments): the endpoint/cluster
+      // sub-keys (node-<id>.<ep>.<cluster>) must be excluded.
+      const ids = allKeys
+        .filter((k) => typeof k === 'string' && k.startsWith(prefix))
+        .map((k) => k.substring(prefix.length))
+        .filter((id) => id.indexOf('.') === -1);
+      this.log(`listNodeIds: ${file} has ${allKeys.length} key(s), node ids: [${ids.join(', ')}]`);
+      return ids;
+    } catch (error) {
+      this.log(`listNodeIds: could not read ${file}: ${error.message}`);
+      return [];
+    }
   }
 
   /**

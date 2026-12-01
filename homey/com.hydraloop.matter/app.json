@@ -148,20 +148,15 @@
       "id": "hydraloop-matter",
       "pair": [
         {
-          "id": "pincode",
-          "template": "pincode",
-          "options": {
-            "type": "text",
-            "length": 256,
-            "title": {
-              "en": "Pair your Hydraloop",
-              "nl": "Koppel je Hydraloop"
-            },
-            "hint": {
-              "en": "Enter the 11-digit Matter pairing code of your Hydraloop, or the full QR setup payload starting with \"MatterSetupCode://\".\n\nMake sure the Hydraloop is connected to the same network as your Homey (Ethernet or Wi-Fi). If the Hydraloop is already paired to another Matter controller, open a 5-minute commissioning window on the device first (Hydraloop Device Manager: Matter > Commissioning, or USB serial command 'E').\n\nThis can take a couple of minutes. Keep this screen open until the Hydraloop appears in Homey.",
-              "nl": "Voer de 11-cijferige Matter-pairingcode van je Hydraloop in, of de volledige QR setup payload die begint met \"MatterSetupCode://\".\n\nZorg dat de Hydraloop op hetzelfde netwerk zit als je Homey (Ethernet of Wi-Fi). Is de Hydraloop al gekoppeld aan een andere Matter-controller, open dan eerst een commissingvenster van 5 minuten op het apparaat (Hydraloop Device Manager: Matter > Commissioning, of USB-serialel commando 'E').\n\nDit kan een paar minuten duren. Houd dit scherm open totdat de Hydraloop in Homey verschijnt."
-            }
+          "id": "list_my_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_my_devices"
           }
+        },
+        {
+          "id": "add_my_devices",
+          "template": "add_devices"
         }
       ]
     }

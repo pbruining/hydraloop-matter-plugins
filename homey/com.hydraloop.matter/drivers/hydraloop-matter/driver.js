@@ -12,6 +12,15 @@ const { MatterController } = require('../../lib/matter-controller');
  * Homey's native Matter pairing maps the standard clusters it knows about,
  * but the Hydraloop's specific data points (tank levels, leak state, HDM
  * connection diagnostics) are exposed by this driver as Homey capabilities.
+ *
+ * In Homey Apps SDK v3 the runtime registers the device from the device
+ * payload (name / data / store) returned by onPairListDevices(). The `data`
+ * object must be unique per device (we use the Matter node id).
+ *
+ * Commissioning is handled by the Matter controller at init: nodes that
+ * were already commissioned (in a previous run) are listed automatically.
+ * A fresh commissioning can be triggered via the Hydraloop Device Manager
+ * (Matter > Commissioning) or the USB serial 'E' command.
  */
 module.exports = class HydraloopMatterDriver extends Homey.Driver {
   async onInit() {
@@ -27,40 +36,41 @@ module.exports = class HydraloopMatterDriver extends Homey.Driver {
     } catch (error) {
       // Keep the app alive; pairing will surface a clear error instead.
       this.error(`Could not start the Matter controller: ${error.message}`);
+      return;
+    }
+
+    // Log which commissioned nodes exist (so the user knows what will be
+    // listed on the pair screen).
+    try {
+      const ids = this.matterController.listNodeIds();
+      this.log(`Commissioned Matter node(s) in fabric: [${ids.join(', ')}]`);
+    } catch (error) {
+      this.log(`Could not list commissioned nodes at init: ${error.message}`);
     }
   }
 
   /**
-   * Pairing: the user enters the Matter pairing code (pincode template).
-   * The handler runs while the Homey UI shows a loading state, so it may
-   * safely take a few minutes (discovery + commissioning).
+   * List the already-commissioned Hydraloop nodes for the pair screen.
+   * The user selects one (or all) and the runtime registers the device(s).
    */
-  onPair(session) {
-    session.setHandler('pincode', async (code) => {
-      // The pincode template delivers the entered characters as an array.
-      const input = (Array.isArray(code) ? code.join('') : String(code || '')).trim();
-      if (!input) return false;
-
-      if (!this.matterController || !this.matterController.isRunning) {
-        this.error('Matter controller is not running; cannot pair');
-        return false;
-      }
-
-      try {
-        this.log('Pairing Hydraloop via Matter...');
-        const nodeId = await this.matterController.commission(input);
-        this.homey.createDevice({
-          name: 'Hydraloop',
-          data: { nodeId },
-          store: { nodeId },
-        });
-        this.log(`Hydraloop paired as node ${nodeId}`);
-        return true;
-      } catch (error) {
-        this.error(`Matter pairing failed: ${error.message}`);
-        return false;
-      }
-    });
+  async onPairListDevices() {
+    if (!this.matterController || !this.matterController.isRunning) {
+      this.log('onPairListDevices: controller not running; no devices to list');
+      return [];
+    }
+    let nodeIds = [];
+    try {
+      nodeIds = this.matterController.listNodeIds();
+    } catch (error) {
+      this.error(`onPairListDevices: could not list nodes: ${error.message}`);
+      return [];
+    }
+    this.log(`onPairListDevices: listing ${nodeIds.length} node(s)`);
+    return nodeIds.map((nodeId) => ({
+      name: 'Hydraloop',
+      data: { nodeId },
+      store: { nodeId },
+    }));
   }
 
   async onUninit() {

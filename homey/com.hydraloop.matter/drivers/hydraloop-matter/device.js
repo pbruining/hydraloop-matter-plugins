@@ -189,16 +189,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       this.homey.clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
-    if (this.stateSubscription) {
-      this.stateSubscription.unsubscribe();
+    if (this.stateSubscription && this.matterNode) {
+      this.matterNode.events.stateChanged.off(this.stateSubscription);
       this.stateSubscription = null;
     }
-    if (this.attributeSubscription) {
-      this.attributeSubscription.unsubscribe();
+    if (this.attributeSubscription && this.matterNode) {
+      this.matterNode.events.attributeChanged.off(this.attributeSubscription);
       this.attributeSubscription = null;
     }
-    if (this.eventSubscription) {
-      this.eventSubscription.unsubscribe();
+    if (this.eventSubscription && this.matterNode) {
+      this.matterNode.events.eventTriggered.off(this.eventSubscription);
       this.eventSubscription = null;
     }
     this.matterNode = null;
@@ -215,18 +215,15 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
 
     try {
-      const node = await controller.getNode(this.nodeId);
+      const node = await controller.getNode(BigInt(this.nodeId));
       this.matterNode = node;
 
-      this.stateSubscription = node.events.stateChanged.subscribe((state) => {
-        this.handleNodeState(state);
-      });
-      this.attributeSubscription = node.events.attributeChanged.subscribe((report) => {
-        this.handleAttributeReport(report);
-      });
-      this.eventSubscription = node.events.eventTriggered.subscribe((report) => {
-        this.handleEventReport(report);
-      });
+      this.stateSubscription = (state) => this.handleNodeState(state);
+      node.events.stateChanged.on(this.stateSubscription);
+      this.attributeSubscription = (report) => this.handleAttributeReport(report);
+      node.events.attributeChanged.on(this.attributeSubscription);
+      this.eventSubscription = (report) => this.handleEventReport(report);
+      node.events.eventTriggered.on(this.eventSubscription);
 
       // Connect is non-blocking; autoSubscribe (controller default) sets up
       // the subscription, after which attribute and event reports flow in.
