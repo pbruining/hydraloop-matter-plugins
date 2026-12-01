@@ -1,0 +1,53 @@
+{
+  "triggers": [
+    {
+      "id": "fault_changed",
+      "title": {
+        "en": "A Hydraloop fault changed",
+        "nl": "Een Hydraloop storing is gewijzigd"
+      },
+      "titleFormatted": {
+        "en": "Hydraloop fault [[fault_name]] ([[fault_code]]) was [[event_type]] with severity [[severity]]",
+        "nl": "Hydraloop storing [[fault_name]] ([[fault_code]]) is [[event_type]] met ernst [[severity]]"
+      },
+      "hints": {
+        "en": "Triggers for every Hydraloop fault that is raised or cleared: water leak, UV lamp fault, a failed water transfer or any other reported fault. Useful for notifications when the Hydraloop has a problem.",
+        "nl": "Werkt voor elke Hydraloop storing die ontstaat of weer verdwijnt: watersensor (lek), UV-lamp storing, een mislukt watertransport of een andere gemelde storing. Nuttig voor meldingen als de Hydraloop een probleem heeft."
+      },
+      "args": [
+        {
+          "type": "text",
+          "name": "event_type",
+          "title": {
+            "en": "Event type",
+            "nl": "Soort gebeurtenis"
+          }
+        },
+        {
+          "type": "number",
+          "name": "fault_code",
+          "title": {
+            "en": "Fault code",
+            "nl": "Storingscode"
+          }
+        },
+        {
+          "type": "text",
+          "name": "fault_name",
+          "title": {
+            "en": "Fault name",
+            "nl": "Storingsnaam"
+          }
+        },
+        {
+          "type": "text",
+          "name": "severity",
+          "title": {
+            "en": "Severity",
+            "nl": "Ernst"
+          }
+        }
+      ]
+    }
+  ]
+}

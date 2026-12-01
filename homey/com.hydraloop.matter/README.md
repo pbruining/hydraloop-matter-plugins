@@ -62,23 +62,45 @@ Homey's native Matter support at the same time as this app's own fabric.
      creates the Homey device. This can take up to a couple of minutes.
 
 3. **Live data**: after commissioning the app keeps a CASE session open and
-   subscribes to the device's attributes (matter.js `autoSubscribe`). Values
-   flow in as attribute reports and are mapped:
+   subscribes to the device's attributes and events (matter.js
+   `autoSubscribe`). Values flow in as attribute reports; a 30-second poll
+   (the same interval as the Home Assistant integration) is the safety net
+   and the initial state read. The mapping below follows the Hydraloop
+   Home Assistant integration, which was verified against a real ECU.
 
-   | Matter (endpoint 1)                                | Homey                                   |
-   |----------------------------------------------------|-----------------------------------------|
-   | node connection state                              | device available/unavailable (online/offline) |
-   | WaterLeakSensor `Leak` (0/1/2)                     | `alarm_water` (0 = ok, 1/2 = alarm)     |
-   | WaterTankLevelMonitoring `Condition` (0-100 % of usable T3 volume) | `measure_content_volume` in liters (capacity from the "T3 tank capacity" device setting, default 117 L) |
-   | vendor `0xFFF1FC00` T3 fill (nullable %)           | `measure_content_volume` (fallback)     |
-   | vendor `0xFFF1FC01` connection diagnostics         | logged (mapping deferred)               |
+   | Matter (path)                                                    | Homey |
+   |------------------------------------------------------------------|-------|
+   | node connection state                                            | device available/unavailable (online/offline) |
+   | vendor `1/0xFFF1FC04/0` fault 104 "Water leak"                   | `alarm_water` |
+   | vendor `1/0xFFF1FC04/0` any other active fault                   | `alarm_problem` |
+   | vendor `1/0x0033/0` native WaterLeakSensor (only when the fault cluster is absent) | `alarm_water` (fallback) |
+   | vendor `1/0xFFF1FC05/*` T1+T2 pressure & leveling measurements (endpoints 6/8) | `measure_content_volume` in liters (calibrated per hardware profile) |
+   | vendor `1/0xFFF1FC07/0` total recycled water (L)                 | `meter_water` in m3 (L / 1000) |
+   | OnOff `3/0x0006/0` cloud logging switch                          | `onoff` |
 
-   Homey has no generic `online` or `level` capability, so availability is
-   managed via `setAvailable()`/`setUnavailable()` and the tank level is
-   exposed as a volume in liters.
+   **Tank calibration.** The `measure_content_volume` value is not a direct
+   reading: the ECU reports the T1/T2 tank pressures and a volume ratio, and
+   the app converts pressure to liters with the per-hardware-profile
+   calibration tables (`lib/tank-calibration.js`, ported from the Home
+   Assistant integration). The profile is chosen with the "Hydraloop
+   hardware profile" device setting: `V2_0` (2.x hardware, default) or
+   `V1_5` (1.4/1.5 hardware). The combined T1+T2 volume is only reported
+   once the ECU provides leveled data; on a dual-side (H600) unit both
+   endpoints (6 and 8) are combined.
 
-   As a safety net the app polls the leak and tank-level attributes every
-   60 seconds.
+   **Flow trigger: "A Hydraloop fault changed".** The app fires this
+   trigger for every fault that is raised or cleared (fault code, name,
+   severity, event type). The vendor `FaultChanged` event (cluster
+   `0xFFF1FC04`, event 0) triggers an immediate refresh so the trigger fires
+   without waiting for the poll; the authoritative state is the
+   `ActiveFaults` attribute.
+
+   Homey has no generic `online`, `level` or percent capability, so
+   availability is managed via `setAvailable()`/`setUnavailable()` and tank
+   levels are exposed as volumes in liters. The T1/T2/T3 percentages, the
+   recycled-water period counters (today/week/month), the cleaning status
+   string and the RAM diagnostics are read and logged but not yet exposed as
+   capabilities.
 
 4. **Device removal**: removing the device in Homey also decommissions the
    node from this app's fabric (the Hydraloop remains paired to any other
@@ -96,11 +118,13 @@ drivers/hydraloop-matter/
   driver.compose.json        extends the template
   driver.pair.compose.json   pincode pair view
   driver.js                  starts the Matter controller, handles pairing
+  driver.flow.compose.json   the "fault changed" flow trigger
   device.js                  connects to the commissioned node, maps capabilities
 lib/
   matter-controller.js       Matter server + commissioning controller (singleton per driver)
   storage.js                 matter.js Storage backend on a JSON file
   hydraloop-data.js          endpoint/cluster/attribute constants (from the firmware)
+  tank-calibration.js        T1/T2 pressure -> volume calibration (ported from the HA integration)
 assets/images/               app icons (placeholder — replace before publishing)
 ```
 
@@ -140,12 +164,16 @@ app starts cleanly; it just cannot discover the Hydraloop on your LAN.
 
 ## Roadmap (next iteration)
 
-The mapping above is deliberately minimal. Planned:
+v0.2 ports the mapping from the Home Assistant integration (faults, T1/T2
+calibrated tank volume, recycled water, cloud logging switch, fault-changed
+flow trigger). Still planned:
 
-- T4 tank level (and per-tank detail) once the firmware exposes it,
+- Expose the per-tank percentages (T1/T2/T3) and the recycled-water period
+  counters as additional capabilities once the Homey mapping for them is
+  settled,
+- HDM cloud connection state (diagnostics attribute 1) as a
+  "Hydraloop cloud connected" status with a Flow trigger for
+  connected / disconnected,
+- Cleaning status and the remaining diagnostics as capabilities,
 - PowerSource battery mapping,
-- HDM connection state / diagnostics as dedicated capabilities (Flow triggers
-  for "HDM connected / disconnected"),
-- EP2 `OnOff` ("server logging" switch) exposed as a control capability with
-  a clear warning that it toggles the ECU's main-server connection,
-- device settings (poll interval, per-tank selection).
+- Device settings (poll interval, per-tank selection).
