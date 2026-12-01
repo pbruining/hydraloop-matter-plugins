@@ -43,6 +43,7 @@ class MatterControllerError extends Error {
 }
 
 class MatterController {
+  static nodeJsPlatformRegistered = false;
   /**
    * @param {object} options
    * @param {string} options.dataDir Directory for the fabric storage file.
@@ -88,8 +89,33 @@ class MatterController {
     return path.join(os.tmpdir(), APP_ID);
   }
 
+  /**
+   * Install the Node.js platform providers (UDP network stack, crypto
+   * backend, environment) that matter.js 0.12 requires before a
+   * MatterServer is started. `@matter/nodejs` ships them as internal
+   * "register" modules that are not part of its public exports map, so
+   * resolve them relative to the package entry point.
+   */
+  static registerNodeJsPlatform() {
+    if (MatterController.nodeJsPlatformRegistered) return;
+    const entry = require.resolve('@matter/nodejs');
+    const base = path.dirname(entry);
+    for (const rel of [
+      'net/register.js',
+      'crypto/register.js',
+      'environment/register.js',
+      'behavior/register.js',
+    ]) {
+      const file = path.join(base, rel);
+      if (fs.existsSync(file)) require(file);
+    }
+    MatterController.nodeJsPlatformRegistered = true;
+  }
+
   async start() {
     if (this.isRunning) return;
+
+    MatterController.registerNodeJsPlatform();
 
     this.storage = new FileJsonStorage(path.join(this.dataDir, 'matter-fabric.json'));
     this.storage.initialize();
