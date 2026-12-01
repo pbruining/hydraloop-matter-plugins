@@ -37,4 +37,4 @@ class CloudLoggingSwitch(HydraloopEntity, SwitchEntity):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([CloudLoggingSwitch(entry.runtime_data, CLOUD_PATH, "Cloud logging")])
+    async_add_entities([CloudLoggingSwitch(entry.runtime_data, CLOUD_PATH, "cloud_logging")])

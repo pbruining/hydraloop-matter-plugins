@@ -1,5 +1,44 @@
 {
   "title": "Hydraloop Matter",
+  "entity": {
+    "sensor": {
+      "active_faults": {"name": "Active faults"},
+      "fault_count": {"name": "Fault count"},
+      "cleaning_status": {"name": "Cleaning status"},
+      "combined_tank_level": {"name": "Cleaning tanks"},
+      "t1_level": {"name": "T1 tank level"},
+      "t2_level": {"name": "T2 tank level"},
+      "t3_level": {"name": "T3 tank level"},
+      "t1_level_b": {"name": "T1 tank level B"},
+      "t2_level_b": {"name": "T2 tank level B"},
+      "recycled_total": {"name": "Total recycled water"},
+      "recycled_today": {"name": "Recycled water today"},
+      "recycled_week": {"name": "Recycled water this week"},
+      "recycled_month": {"name": "Recycled water this month"},
+      "last_connection_error": {"name": "Last connection error"},
+      "connection_attempts": {"name": "Connection attempts"},
+      "last_attempt_start": {"name": "Last attempt start"},
+      "last_attempt_completion": {"name": "Last attempt completion"},
+      "connection_phase": {"name": "Connection phase"},
+      "free_internal_ram": {"name": "Free internal RAM"},
+      "largest_free_ram_block": {"name": "Largest free RAM block"},
+      "free_ram_before_connection": {"name": "Free RAM before connection"},
+      "largest_block_before_connection": {"name": "Largest block before connection"},
+      "last_transport_error": {"name": "Last transport error"},
+      "minimum_ram_during_connection": {"name": "Minimum RAM during connection"},
+      "failed_allocation_size": {"name": "Failed allocation size"},
+      "failed_allocation_capabilities": {"name": "Failed allocation capabilities"},
+      "cloud_logging_endpoint_ram": {"name": "Cloud logging endpoint RAM"}
+    },
+    "binary_sensor": {"cloud_connected": {"name": "Cloud connected"}},
+    "switch": {"cloud_logging": {"name": "Cloud logging"}},
+    "event": {
+      "fault_changed": {
+        "name": "Fault changed",
+        "state_attributes": {"event_type": {"state": {"raised": "Raised", "cleared": "Cleared"}}}
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {

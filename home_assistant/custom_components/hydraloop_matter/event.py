@@ -14,7 +14,7 @@ class FaultChangedEvent(HydraloopEntity, EventEntity):
     _attr_event_types = ["raised", "cleared"]
 
     def __init__(self, coordinator):
-        super().__init__(coordinator, FAULT_PATH + "/event", "Fault changed")
+        super().__init__(coordinator, FAULT_PATH + "/event", "fault_changed")
         self._client = None
         self._unsubscribe = None
         self._last_number = -1

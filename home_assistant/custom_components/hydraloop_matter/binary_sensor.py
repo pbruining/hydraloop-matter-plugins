@@ -15,7 +15,7 @@ class HydraloopBinarySensor(HydraloopEntity, BinarySensorEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coord = entry.runtime_data
-    connection = HydraloopBinarySensor(coord, f"1/{DIAGNOSTICS}/1", "Cloud connected")
+    connection = HydraloopBinarySensor(coord, f"1/{DIAGNOSTICS}/1", "cloud_connected")
     connection._attr_entity_category = EntityCategory.DIAGNOSTIC
     connection._attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     async_add_entities([connection])

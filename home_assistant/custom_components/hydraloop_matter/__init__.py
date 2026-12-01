@@ -28,11 +28,13 @@ CLOUD_PATH = f"3/{CLOUD}/0"
 
 
 async def async_setup(hass, config):
-    path = "/hydraloop_matter/tank-details.js"
+    scripts = {"tank-details.js": "1.3.1", "dashboard.js": "1.4.1"}
     await hass.http.async_register_static_paths([
-        StaticPathConfig(path, str(Path(__file__).with_name("tank-details.js")), True)
+        StaticPathConfig(f"/{DOMAIN}/{script}", str(Path(__file__).with_name(script)), True)
+        for script in scripts
     ])
-    add_extra_js_url(hass, f"{path}?v=1.3.1")
+    for script, version in scripts.items():
+        add_extra_js_url(hass, f"/{DOMAIN}/{script}?v={version}")
     return True
 
 

@@ -9,12 +9,12 @@ from .faults import decode_fault, fault_summary
 from .entity import HydraloopEntity
 from .tank_levels import tank_readings
 
-DIAGNOSTIC_NAMES = (
-    "Last connection error", "Connection attempts", "Last attempt start",
-    "Last attempt completion", "Connection phase", "Free internal RAM",
-    "Largest free RAM block", "Free RAM before connection", "Largest block before connection",
-    "Last transport error", "Minimum RAM during connection", "Failed allocation size",
-    "Failed allocation capabilities", "Cloud logging endpoint RAM",
+DIAGNOSTIC_KEYS = (
+    "last_connection_error", "connection_attempts", "last_attempt_start",
+    "last_attempt_completion", "connection_phase", "free_internal_ram",
+    "largest_free_ram_block", "free_ram_before_connection", "largest_block_before_connection",
+    "last_transport_error", "minimum_ram_during_connection", "failed_allocation_size",
+    "failed_allocation_capabilities", "cloud_logging_endpoint_ram",
 )
 
 
@@ -45,7 +45,7 @@ class FaultListSensor(HydraloopSensor):
 
 class ActiveFaultsSensor(FaultListSensor):
     def __init__(self, coordinator):
-        super().__init__(coordinator, FAULT_PATH, "Active faults")
+        super().__init__(coordinator, FAULT_PATH, "active_faults")
         self._attr_unique_id += "-summary"
 
     @property
@@ -98,8 +98,8 @@ class RecycledWaterSensor(HydraloopSensor):
     _attr_device_class = SensorDeviceClass.WATER
     _attr_native_unit_of_measurement = UnitOfVolume.LITERS
 
-    def __init__(self, coordinator, attribute, name):
-        super().__init__(coordinator, f"1/{RECYCLED_WATER}/{attribute}", name)
+    def __init__(self, coordinator, attribute, translation_key):
+        super().__init__(coordinator, f"1/{RECYCLED_WATER}/{attribute}", translation_key)
         self._attr_state_class = SensorStateClass.TOTAL if attribute == 0 else SensorStateClass.TOTAL_INCREASING
 
     @property
@@ -118,7 +118,7 @@ class CombinedTankSensor(HydraloopSensor):
     _attr_icon = "mdi:water-percent"
 
     def __init__(self, coordinator, endpoints, profile):
-        super().__init__(coordinator, f"6/{PROCESS_TANKS}/2", "T1 + T2 level")
+        super().__init__(coordinator, f"6/{PROCESS_TANKS}/2", "combined_tank_level")
         self.endpoints = endpoints
         self.profile = profile
 
@@ -137,14 +137,13 @@ class CombinedTankSensor(HydraloopSensor):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coord = entry.runtime_data
-    cleaning = HydraloopSensor(coord, f"1/{CLEANING}/0", "Cleaning status")
+    cleaning = HydraloopSensor(coord, f"1/{CLEANING}/0", "cleaning_status")
     cleaning._attr_icon = "mdi:water-sync"
     entities = [cleaning,
-                FaultCountSensor(coord, FAULT_PATH, "Fault count"), ActiveFaultsSensor(coord)]
+                FaultCountSensor(coord, FAULT_PATH, "fault_count"), ActiveFaultsSensor(coord)]
     if coord.supports(f"1/{RECYCLED_WATER}/0"):
-        names = ("Total recycled water", "Recycled water today",
-                 "Recycled water this week", "Recycled water this month")
-        entities.extend(RecycledWaterSensor(coord, attr, name) for attr, name in enumerate(names))
+        keys = ("recycled_total", "recycled_today", "recycled_week", "recycled_month")
+        entities.extend(RecycledWaterSensor(coord, attr, key) for attr, key in enumerate(keys))
     process_endpoints = [ep for ep in (6, 8) if coord.supports(f"{ep}/{PROCESS_TANKS}/2")]
     registry = er.async_get(hass)
     new_combined = False
@@ -152,11 +151,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
         combined = CombinedTankSensor(coord, process_endpoints, entry.options.get("tank_profile", "V2_0"))
         new_combined = not registry.async_get_entity_id("sensor", entry.domain, combined.unique_id)
         entities.append(combined)
-    for endpoint, name in ((2, "T3 tank level"), (5, "T1 tank level"), (6, "T2 tank level"),
-                           (7, "T1 tank level B"), (8, "T2 tank level B")):
+    for endpoint, key in ((2, "t3_level"), (5, "t1_level"), (6, "t2_level"),
+                          (7, "t1_level_b"), (8, "t2_level_b")):
         path = f"{endpoint}/{TANK}/0"
         if coord.supports(path):
-            tank = TankSensor(coord, path, name)
+            tank = TankSensor(coord, path, key)
             if endpoint in (7, 8):
                 # Preserve existing H600 entity IDs and history across the endpoint move.
                 tank._attr_unique_id = f"{coord.identifier[1]}-{endpoint + 2}/{TANK}/0"
@@ -172,8 +171,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     elif not grouped and existing.hidden_by == er.RegistryEntryHider.INTEGRATION:
                         registry.async_update_entity(entity_id, hidden_by=None)
             entities.append(tank)
-    for attr, name in enumerate(DIAGNOSTIC_NAMES, start=2):
-        sensor = HydraloopSensor(coord, f"1/{DIAGNOSTICS}/{attr}", name)
+    for attr, key in enumerate(DIAGNOSTIC_KEYS, start=2):
+        sensor = HydraloopSensor(coord, f"1/{DIAGNOSTICS}/{attr}", key)
         sensor._attr_entity_category = EntityCategory.DIAGNOSTIC
         if attr in (4, 5):
             sensor._attr_native_unit_of_measurement = "ms"

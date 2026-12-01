@@ -15,6 +15,18 @@
 
 The server model defines the fields of the Hydraloop vendor cluster for the matter.js server. The plugin uses the existing Matter fabric. These paths and options apply to the official Matter Server app 9.2.0. To uninstall the model, remove its startup option and restart the app before removing the file.
 
+## Dashboard
+
+After updating the integration, restart Home Assistant and reload the browser. Edit a dashboard, select **Add card > By card**, then search for **Hydraloop Matter**. The integration loads the card automatically. You can also add a **Manual** card with this configuration.
+
+```yaml
+type: custom:hydraloop-dashboard
+```
+
+The card discovers configured Hydraloop devices from Home Assistant's entity registry, including renamed entities. If you have more than one device, choose one in the card header. To dedicate a card to one ECU, add `device: <Home Assistant device ID>` to the YAML. The ID is the last part of the URL on that ECU's device page.
+
+The tank gauges show **Cleaning tanks** (T1 and T2 combined) and **Reusable water** (T3). Select **Cleaning tanks** to see individual readings for each tank and any additional side. Select a tank, water counter, or fault row to open its details and history. Select **Cloud logging** to open the existing switch. **Diagnostics** expands to show the connection phase, connection attempts, errors, and memory readings. The card uses the data reported by your paired ECU over Matter.
+
 ## ECU entities
 
 **Active faults** shows `No active faults` or a description such as `Error: Water leak · Warning: UV lamp fault`. The most severe faults appear first. Clicking it opens a history of these text states. Its `active_faults` attribute contains the full list with ECU code, ECU name, operator display name and severity. If the names exceed Home Assistant's state length limit, the summary shows how many more faults are active. A disconnected or unreadable list becomes unavailable. The plugin reads the ECU on startup, every 30 seconds and after a fault event.
@@ -48,7 +60,7 @@ To add the same sensor on another installation, go to **Settings > Devices & ser
 
 **Total recycled water**, **Recycled water today**, **Recycled water this week**, and **Recycled water this month** show the ECU's existing counters in liters. The sensors are created when the ECU exposes the recycled-water cluster and use the ECU's period boundaries.
 
-**T1 + T2 level** is the combined process tank reading on ECUs with the process tank measurements cluster. Select it to see the combined leveled volume in liters and a gauge for each tank showing its live percentage and estimated liters. The existing individual sensors keep their IDs for history and automations. Earlier firmware continues to show the individual levels.
+**Cleaning tanks** is the combined T1 and T2 reading on ECUs with the process tank measurements cluster. Select it to see the combined leveled volume in liters and a gauge for each tank showing its live percentage and estimated liters. The combined and individual sensors keep their IDs for history and automations. On earlier firmware, individual tank levels remain available on the device page.
 
 The ECU holds the last T2 sample taken after release air, T1 waste, or transfer has been on continuously for 20 seconds. It waits for a new qualifying sample after reboot. The plugin applies the Hydraloop dashboard's pressure-to-volume calibration. The percent spans the dashboard's usable range while liters include the volume below that range. The individual estimates use live pressures and the ECU's tank volume ratio, so their sum can differ from the held leveled reading. Under the integration's **Configure** menu select the tank hardware profile (2.x by default, 1.4/1.5 on older tanks). H600 shows the average of the two side percentages when both are available, with side A as the dashboard fallback. Its total liters are available once both sides have leveled.
 
