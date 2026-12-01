@@ -266,7 +266,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   handleAttributeReport(report) {
-    try {
+        try {
       const { endpointId, clusterId, attributeId } = report.path;
       this.data[key(endpointId, clusterId, attributeId)] = report.value;
       this.applyAll();
@@ -381,7 +381,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         }
       }
       if (sides.length > 0) {
-        const readings = tankReadings(data, sides, profile);
+                        const readings = tankReadings(data, sides, profile);
         volume = readings.details.leveled_liters;
         if (volume === undefined || volume === null) {
           this.log(
@@ -404,10 +404,10 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       this.setCapabilitySafe('alarm_water', leakActive);
       this.setCapabilitySafe('alarm_problem', problemActive);
       if (volume !== undefined && volume !== null) {
-        this.setCapabilitySafe('measure_content_volume', volume);
+                this.setCapabilitySafe('measure_content_volume', volume);
       }
       if (totalCubicMeters !== null) {
-        this.setCapabilitySafe('meter_water', totalCubicMeters);
+                this.setCapabilitySafe('meter_water', totalCubicMeters);
       }
       if (cloudOn !== null) {
         this.setCapabilitySafe('onoff', cloudOn);
@@ -643,7 +643,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         if (!report || !report.path || report.error !== undefined) continue;
         this.data[key(report.path.endpointId, report.path.clusterId, report.path.attributeId)] = report.value;
       }
-      this.applyAll();
+            this.applyAll();
     } catch (error) {
       this.log(`Polling the Hydraloop failed: ${error.message}`);
     }
