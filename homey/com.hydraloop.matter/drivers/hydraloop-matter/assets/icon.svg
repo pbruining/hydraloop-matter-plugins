@@ -1,8 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="75" height="75" viewBox="0 0 75 75">
-  <rect width="75" height="75" fill="#f5f7fa"/>
-  <g>
-    <path d="M37.5 12 C37.5 12 20 34 20 47 a17.5 17.5 0 0 0 35 0 C55 34 37.5 12 37.5 12 Z" fill="#2176d6"/>
-    <ellipse cx="31" cy="43" rx="5" ry="5" fill="#8cbef5"/>
-  </g>
-  <text x="37.5" y="70" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#28323c" text-anchor="middle">Hydraloop</text>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generator: Hydraloop Matter, Homey driver icon -->
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 viewBox="0 0 100 100" style="enable-background:new 0 0 100 100;" xml:space="preserve">
+<style type="text/css">
+	.st0{fill:#2176D6;}
+	.st1{fill:#FFFFFF;}
+</style>
+<g id="__x0023_Layer_x0020_1">
+	<circle class="st0" cx="50" cy="50" r="50"/>
+	<path class="st1" d="M50,18 C50,18,30,43,30,57 C30,68,39,77,50,77 C61,77,70,68,70,57 C70,43,50,18,50,18 Z"/>
+</g>
 </svg>
