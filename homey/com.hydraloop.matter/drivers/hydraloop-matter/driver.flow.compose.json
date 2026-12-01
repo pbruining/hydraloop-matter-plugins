@@ -7,8 +7,8 @@
         "nl": "Een Hydraloop storing is gewijzigd"
       },
       "titleFormatted": {
-        "en": "Hydraloop fault [[fault_name]] ([[fault_code]]) was [[event_type]] with severity [[severity]]",
-        "nl": "Hydraloop storing [[fault_name]] ([[fault_code]]) is [[event_type]] met ernst [[severity]]"
+        "en": "Hydraloop fault [[fault_name]] ([[fault_code]]) was [[event_type]] with severity [[severity]] (T1: [[tank_t1_percent]]%, T2: [[tank_t2_percent]]%, T3: [[tank_t3_percent]]%, combined: [[combined_tank_level_percent]]%, recycled today: [[recycled_today_liters]]L, cloud: [[cloud_connected]])",
+        "nl": "Hydraloop storing [[fault_name]] ([[fault_code]]) is [[event_type]] met ernst [[severity]] (T1: [[tank_t1_percent]]%, T2: [[tank_t2_percent]]%, T3: [[tank_t3_percent]]%, gecombineerd: [[combined_tank_level_percent]]%, gerecycled vandaag: [[recycled_today_liters]]L, cloud: [[cloud_connected]])"
       },
       "hints": {
         "en": "Triggers for every Hydraloop fault that is raised or cleared: water leak, UV lamp fault, a failed water transfer or any other reported fault. Useful for notifications when the Hydraloop has a problem.",
@@ -45,6 +45,54 @@
           "title": {
             "en": "Severity",
             "nl": "Ernst"
+          }
+        },
+        {
+          "type": "number",
+          "name": "tank_t1_percent",
+          "title": {
+            "en": "T1 tank level (%)",
+            "nl": "T1 tank niveau (%)"
+          }
+        },
+        {
+          "type": "number",
+          "name": "tank_t2_percent",
+          "title": {
+            "en": "T2 tank level (%)",
+            "nl": "T2 tank niveau (%)"
+          }
+        },
+        {
+          "type": "number",
+          "name": "tank_t3_percent",
+          "title": {
+            "en": "T3 tank level (%)",
+            "nl": "T3 tank niveau (%)"
+          }
+        },
+        {
+          "type": "number",
+          "name": "combined_tank_level_percent",
+          "title": {
+            "en": "Combined T1+T2 level (%)",
+            "nl": "Gecombineerd T1+T2 niveau (%)"
+          }
+        },
+        {
+          "type": "number",
+          "name": "recycled_today_liters",
+          "title": {
+            "en": "Recycled water today (L)",
+            "nl": "Gerecycled water vandaag (L)"
+          }
+        },
+        {
+          "type": "text",
+          "name": "cloud_connected",
+          "title": {
+            "en": "Cloud connected",
+            "nl": "Met cloud verbonden"
           }
         }
       ]

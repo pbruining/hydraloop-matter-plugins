@@ -137,6 +137,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
 
   async onInit() {
     this.data = {}; // "endpoint/cluster/attribute" -> value
+    this.extendedData = {}; // extended data points for flow cards
     this.activeFaultCodes = new Set();
     this.lastLeakState = null;
     this.vendorNameLogged = false;
@@ -417,6 +418,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         this.lastLeakState = leakActive;
       }
 
+      // --- Extended device data (stored for flow cards & getDeviceData) ---
+      this.storeExtendedData(data, faults, currentCodes, totalLiters, cloudState);
+
       // --- Identification (log once) -------------------------------------
       const vendorName = data[key(ENDPOINTS.root, CLUSTERS.basicInformation, 3)];
       if (vendorName !== undefined && !this.vendorNameLogged) {
@@ -435,6 +439,79 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       this.log(`Could not apply the Hydraloop data: ${error.message}`);
     }
   }
+
+  /**
+   * Store extended data points in the device's persistent data store,
+   * making them available via getDeviceData() and in flow cards.
+   * Mirrors the Home Assistant integration's full entity set.
+   */
+  storeExtendedData(data, faults, currentCodes, totalLiters, cloudState) {
+    const store = this.extendedData;
+
+    // --- Individual tank levels (%) --------------------------------------
+    const tankEndpoints = [
+      [ENDPOINTS.tankT3, 'tank_t3_percent'],
+      [ENDPOINTS.tankT1, 'tank_t1_percent'],
+      [ENDPOINTS.tankT2, 'tank_t2_percent'],
+      [ENDPOINTS.tankT1SideB, 'tank_t1_b_percent'],
+      [ENDPOINTS.tankT2SideB, 'tank_t2_b_percent'],
+    ];
+    for (const [endpoint, storeKey] of tankEndpoints) {
+      const value = data[key(endpoint, CLUSTERS.waterTankLevelMonitoring, TANK_ATTRIBUTES.condition)];
+      store[storeKey] = typeof value === 'number' && value >= 0 && value <= 100 ? value : null;
+    }
+
+    // --- Combined tank level (%) -----------------------------------------
+    // Use the same leveling calculation as the HA integration.
+    const profile = this.getTankProfile();
+    const combinedPercent = this.data && this.data[key(ENDPOINTS.tankT2, CLUSTERS.hydraloopProcessTanks, PROCESS_TANK_ATTRIBUTES.leveledT2)] !== undefined
+      ? (data[key(ENDPOINTS.tankT2, CLUSTERS.hydraloopProcessTanks, PROCESS_TANK_ATTRIBUTES.leveledT2)] !== undefined
+        ? Math.round(
+            (data[key(ENDPOINTS.tankT2, CLUSTERS.hydraloopProcessTanks, PROCESS_TANK_ATTRIBUTES.leveledT2)] / 596) * 100,
+          )
+        : null)
+      : null;
+    store['combined_tank_level_percent'] = combinedPercent;
+
+    // --- Cleaning status --------------------------------------------------
+    const cleaning = data[key(ENDPOINTS.server, CLUSTERS.hydraloopCleaning, CLEANING_ATTRIBUTES.status)];
+    store['cleaning_status'] = typeof cleaning === 'string' ? cleaning : null;
+
+    // --- Recycled water breakdown (liters) ---------------------------------
+    store['recycled_total_liters'] = typeof totalLiters === 'number' && totalLiters >= 0 ? totalLiters : null;
+    store['recycled_today_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.today);
+    store['recycled_week_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.week);
+    store['recycled_month_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.month);
+
+    // --- Fault count + decoded faults --------------------------------------
+    store['fault_count'] = faults ? faults.length : null;
+    store['faults'] = faults
+      ? faults.map((f) => ({
+          code: f.code,
+          name: f.name,
+          severity: f.severity !== null ? FAULT_SEVERITY_LABELS[f.severity] || String(f.severity) : 'unknown',
+        }))
+      : [];
+
+    // --- Cloud connected ----------------------------------------------------
+    const cloudConnected = data[key(ENDPOINTS.server, CLUSTERS.hydraloopDiagnostics, DIAGNOSTIC_ATTRIBUTES.cloudConnected)];
+    store['cloud_connected'] = typeof cloudConnected === 'boolean' ? cloudConnected : null;
+
+    // --- Connection diagnostics ---------------------------------------------
+    const diag = {};
+    for (let attr = 2; attr <= DIAGNOSTIC_ATTRIBUTES.cloudLoggingEndpointRam; attr++) {
+      const val = data[key(ENDPOINTS.server, CLUSTERS.hydraloopDiagnostics, attr)];
+      if (val !== undefined) diag[attr] = val;
+    }
+    store['diagnostics'] = Object.keys(diag).length > 0 ? diag : null;
+  }
+
+  /** Read a non-negative number from the data map, or null. */
+  _readNonNegNum(data, endpoint, cluster, attribute) {
+    const value = data[key(endpoint, cluster, attribute)];
+    return typeof value === 'number' && value >= 0 ? value : null;
+  }
+
 
   /**
    * Compare the previous and the current active fault set; fire the
@@ -468,11 +545,18 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
 
     const triggerCard = this.homey.flow.getDeviceTriggerCard('fault_changed');
     try {
+      const store = this.extendedData;
       const promise = triggerCard.trigger(this, {
         event_type: eventType,
         fault_code: code,
         fault_name: name,
         severity,
+        tank_t1_percent: store.tank_t1_percent ?? undefined,
+        tank_t2_percent: store.tank_t2_percent ?? undefined,
+        tank_t3_percent: store.tank_t3_percent ?? undefined,
+        combined_tank_level_percent: store.combined_tank_level_percent ?? undefined,
+        recycled_today_liters: store.recycled_today_liters ?? undefined,
+        cloud_connected: store.cloud_connected !== undefined && store.cloud_connected !== null ? (store.cloud_connected ? "yes" : "no") : undefined,
       });
       if (promise && typeof promise.catch === 'function') {
         promise.catch((error) => {
