@@ -107,21 +107,35 @@ assets/images/               app icons (placeholder — replace before publishin
 ## Development
 
 ```bash
-npm install            # installs @project-chip/matter-node.js (pinned 0.12.6)
+npm install            # installs @project-chip/matter.js 0.12.6 + platform packages
 homey app validate     # manifest + code validation
-homey app run          # run locally (Docker) for a quick boot test
+homey app run          # run locally (Docker) for a boot test
 ```
 
 Commissioning a real Hydraloop needs a Matter-capable network path between the
-device and the controller: run `homey app run -r` on the Homey Pro itself (or
-the same LAN), because the Matter controller talks mDNS/UDP directly to the
-device.
+device and the controller (mDNS discovery + direct UDP), so the controller
+must be on the same L2 segment as the Hydraloop. Two options:
+
+- `homey app run -r` - run on the Homey Pro itself (the recommended path), or
+- `homey app run -n host` - run in Docker on the same machine/LAN as the
+  Hydraloop with host networking, so the container shares the host's
+  network stack (the default Docker bridge network isolates mDNS multicast
+  from the LAN).
+
+A plain `homey app run` (bridge network) still boots the full Matter stack -
+fabric creation, storage, mDNS advertisement - and is enough to verify the
+app starts cleanly; it just cannot discover the Hydraloop on your LAN.
 
 ### Matter stack
 
-- `@project-chip/matter.js` 0.12.6 (the Node.js bootstrap package
+- `@project-chip/matter.js` 0.12.6 (the deprecated bootstrap package
   `@project-chip/matter-node.js` re-exports it).
-- Matter minimum Node requirement is 18; the Homey app runner is Node 22.
+- `@matter/nodejs` 0.12.6 - the Node.js platform (UDP network stack, crypto
+  backend). matter.js 0.12 requires this platform to be registered before a
+  `MatterServer` starts; `MatterController.registerNodeJsPlatform()` does that
+  (the register modules are not in the package's public exports map, so they
+  are loaded relative to the package entry point).
+- Matter's minimum Node requirement is 18; the Homey app runner is Node 22.
 
 ## Roadmap (next iteration)
 
