@@ -1,0 +1,13 @@
+{
+  "name": {
+    "en": "Hydraloop Status",
+    "nl": "Hydraloop Status"
+  },
+  "height": 360,
+  "api": {
+    "getStatus": {
+      "method": "GET",
+      "path": "/"
+    }
+  }
+}

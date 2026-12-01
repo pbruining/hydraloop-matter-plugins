@@ -421,6 +421,12 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // --- Extended device data (stored for flow cards & getDeviceData) ---
       this.storeExtendedData(data, faults, currentCodes, totalLiters, cloudState);
 
+      // --- Combined tank level as a percentage capability ------------------
+      const combinedPercent = this.extendedData['combined_tank_level_percent'];
+      if (typeof combinedPercent === 'number') {
+        this.setCapabilitySafe('measure_tank_level', combinedPercent);
+      }
+
       // --- Identification (log once) -------------------------------------
       const vendorName = data[key(ENDPOINTS.root, CLUSTERS.basicInformation, 3)];
       if (vendorName !== undefined && !this.vendorNameLogged) {
@@ -504,6 +510,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       if (val !== undefined) diag[attr] = val;
     }
     store['diagnostics'] = Object.keys(diag).length > 0 ? diag : null;
+
+    // --- Share with the app context (for the dashboard widget) -------------
+    if (this.homey && this.homey.app) {
+      this.homey.app.hydraloopStatus = {
+        deviceId: this.getId(),
+        deviceName: this.getName(),
+        updatedAt: new Date().toISOString(),
+        data: Object.assign({}, store),
+      };
+    }
   }
 
   /** Read a non-negative number from the data map, or null. */

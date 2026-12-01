@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hydraloop Status</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --card-bg: #f4f5f7;
+    --card-fg: #1a1a1a;
+    --accent: #2176d6;
+    --accent-soft: rgba(33, 118, 214, 0.12);
+    --good: #2e9e5b;
+    --warn: #e0a83a;
+    --bad: #d64545;
+    --bar-bg: #e2e5ea;
+    --border: rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a;
+      --fg: #f2f2f2;
+      --muted: #9aa0a6;
+      --card-bg: #2a2a2e;
+      --card-fg: #f2f2f2;
+      --accent: #4d9bff;
+      --accent-soft: rgba(77, 155, 255, 0.16);
+      --bar-bg: #3a3a40;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .widget {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 100%;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .header .title {
+    font-size: 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .header .title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    flex: 0 0 auto; background: var(--muted);
+  }
+  .dot.online { background: var(--good); }
+  .dot.offline { background: var(--bad); }
+  .updated {
+    font-size: 11px; color: var(--muted);
+    white-space: nowrap;
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .tanks { display: flex; flex-direction: column; gap: 7px; }
+  .tank {
+    display: grid;
+    grid-template-columns: 46px 1fr 40px;
+    align-items: center;
+    gap: 10px;
+  }
+  .tank .label { font-size: 12px; color: var(--fg); font-weight: 500; }
+  .tank .bar {
+    height: 8px; border-radius: 4px;
+    background: var(--bar-bg);
+    overflow: hidden;
+    position: relative;
+  }
+  .tank .bar .fill {
+    height: 100%; border-radius: 4px;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.6s ease;
+  }
+  .tank.combined .bar { height: 12px; }
+  .tank.combined .label { font-weight: 700; }
+  .tank .pct {
+    font-size: 12px; text-align: right; color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .tank .pct.muted { color: var(--muted); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .metric {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .metric .m-label { font-size: 11px; color: var(--muted); }
+  .metric .m-value {
+    font-size: 17px; font-weight: 600;
+    color: var(--card-fg);
+    font-variant-numeric: tabular-nums;
+    display: flex; align-items: baseline; gap: 4px;
+  }
+  .metric .m-unit { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .metric.wide { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; }
+  .metric .status-pill {
+    font-size: 12px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px;
+  }
+  .status-pill.ok { background: var(--accent-soft); color: var(--accent); }
+  .status-pill.cleaning { background: rgba(224,168,58,0.16); color: var(--warn); }
+  .status-pill.fault { background: rgba(214,69,69,0.16); color: var(--bad); }
+  .status-pill.idle { background: var(--card-bg); border: 1px solid var(--border); color: var(--muted); }
+  .faults { display: flex; flex-direction: column; gap: 6px; }
+  .fault-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px;
+    background: rgba(214,69,69,0.10);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  .fault-item .f-sev {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    color: var(--bad);
+  }
+  .fault-item .f-name { color: var(--fg); }
+  .fault-ok {
+    font-size: 12px; color: var(--good);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .placeholder {
+    display: flex; align-items: center; justify-content: center;
+    height: 160px; color: var(--muted); font-size: 13px;
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+  <div class="widget" id="widget">
+    <div class="placeholder" id="placeholder">Loading…</div>
+  </div>
+
+<script type="text/javascript">
+function onHomeyReady(Homey) {
+  Homey.ready({ height: 'auto' });
+  let firstLoad = true;
+  render();
+  setInterval(render, 30000);
+
+  function fmt(n, decimals) {
+    if (n === null || n === undefined || isNaN(n)) return '–';
+    return Number(n).toLocaleString('en-US', {
+      minimumFractionDigits: decimals || 0,
+      maximumFractionDigits: decimals || 0,
+    });
+  }
+
+  function esc(s) {
+    const d = document.createElement('span');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  function tankBar(label, value, combined) {
+    const has = typeof value === 'number' && !isNaN(value);
+    const pct = has ? Math.max(0, Math.min(100, value)) : 0;
+    const cls = 'tank' + (combined ? ' combined' : '');
+    return (
+      '<div class="' + cls + '">' +
+        '<span class="label">' + esc(label) + '</span>' +
+        '<span class="bar"><span class="fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="pct' + (has ? '' : ' muted') + '">' + (has ? Math.round(value) + '%' : '–') + '</span>' +
+      '</div>'
+    );
+  }
+
+  function render() {
+    Homey.api('GET', '/').then(function (status) {
+      const root = document.getElementById('widget');
+      const ph = document.getElementById('placeholder');
+      if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
+
+      if (!status || status.available === false) {
+        root.innerHTML =
+          '<div class="placeholder">Waiting for Hydraloop data…' +
+          (firstLoad ? '' : ' (still not received)') + '</div>';
+        return;
+      }
+      firstLoad = false;
+
+      const d = status.data || {};
+      const cloud = d.cloud_connected;
+      const faults = d.faults || [];
+      const faultCount = d.fault_count;
+
+      // Header
+      const dotCls = cloud === true ? 'online' : (cloud === false ? 'offline' : '');
+      const dotLabel = cloud === true ? 'Cloud connected' : (cloud === false ? 'Cloud not connected' : 'Cloud unknown');
+      const updated = status.updatedAt
+        ? new Date(status.updatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        : '';
+
+      // Cleaning status pill
+      const cleaning = d.cleaning_status;
+      let cleaningPill = '<span class="status-pill idle">–</span>';
+      if (cleaning) {
+        const c = String(cleaning).toLowerCase();
+        if (c.indexOf('clean') !== -1) {
+          cleaningPill = '<span class="status-pill cleaning">' + esc(cleaning) + '</span>';
+        } else {
+          cleaningPill = '<span class="status-pill idle">' + esc(cleaning) + '</span>';
+        }
+      }
+
+      // Faults
+      let faultsHtml;
+      if (faultCount > 0 || faults.length > 0) {
+        const items = faults.map(function (f) {
+          return (
+            '<div class="fault-item">' +
+              '<span class="f-sev">' + esc(f.severity) + '</span>' +
+              '<span class="f-name">' + esc(f.name) + '</span>' +
+            '</div>'
+          );
+        }).join('');
+        faultsHtml = '<div class="section-label">Faults (' + faults.length + ')</div><div class="faults">' + items + '</div>';
+      } else {
+        faultsHtml = '<div class="section-label">Faults</div><div class="fault-ok">✓ No active faults</div>';
+      }
+
+      root.innerHTML =
+        '<div class="header">' +
+          '<div class="title">' +
+            '<span class="dot ' + dotCls + '"></span>' +
+            '<span class="name">' + esc(status.deviceName || 'Hydraloop') + '</span>' +
+          '</div>' +
+          '<span class="updated" title="' + esc(dotLabel) + '">' + esc(updated) + '</span>' +
+        '</div>' +
+
+        '<div><div class="section-label">Tank levels</div><div class="tanks">' +
+          tankBar('T1', d.tank_t1_percent, false) +
+          tankBar('T2', d.tank_t2_percent, false) +
+          tankBar('T3', d.tank_t3_percent, false) +
+          tankBar('T1-B', d.tank_t1_b_percent, false) +
+          tankBar('T2-B', d.tank_t2_b_percent, false) +
+          tankBar('Total', d.combined_tank_level_percent, true) +
+        '</div></div>' +
+
+        '<div><div class="section-label">Recycled water</div><div class="metrics">' +
+          '<div class="metric"><span class="m-label">Today</span>' +
+            '<span class="m-value">' + fmt(d.recycled_today_liters) + ' <span class="m-unit">L</span></span></div>' +
+          '<div class="metric"><span class="m-label">Week</span>' +
+            '<span class="m-value">' + fmt(d.recycled_week_liters) + ' <span class="m-unit">L</span></span></div>' +
+          '<div class="metric"><span class="m-label">Month</span>' +
+            '<span class="m-value">' + fmt(d.recycled_month_liters) + ' <span class="m-unit">L</span></span></div>' +
+          '<div class="metric"><span class="m-label">Total</span>' +
+            '<span class="m-value">' + fmt(d.recycled_total_liters) + ' <span class="m-unit">L</span></span></div>' +
+        '</div></div>' +
+
+        '<div class="metrics">' +
+          '<div class="metric wide"><span class="m-label">Cleaning</span>' + cleaningPill + '</div>' +
+        '</div>' +
+
+        faultsHtml;
+
+      // Set widget height after content is rendered.
+      try {
+        Homey.setHeight(root.scrollHeight);
+      } catch (e) { /* ignore */ }
+    }).catch(function (err) {
+      const root = document.getElementById('widget');
+      root.innerHTML = '<div class="placeholder">Error: ' + esc(err && err.message ? err.message : err) + '</div>';
+    });
+  }
+}
+</script>
+</body>
+</html>

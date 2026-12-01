@@ -1,0 +1,13 @@
+{
+  "type": "number",
+  "title": { "en": "Tank level", "nl": "Tankniveau" },
+  "desc": { "en": "Combined fill level of all tanks", "nl": "Combined vulstand van alle tanks" },
+  "units": { "en": "%", "nl": "%" },
+  "min": 0,
+  "max": 100,
+  "step": 1,
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

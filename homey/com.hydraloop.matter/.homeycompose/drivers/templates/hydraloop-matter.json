@@ -7,14 +7,15 @@
   "class": "sensor",
   "pairing": true,
   "images": {
-    "small": "/assets/images/small.png",
-    "large": "/assets/images/large.png",
-    "xlarge": "/assets/images/xlarge.png"
+    "small": "/drivers/hydraloop-matter/assets/images/small.png",
+    "large": "/drivers/hydraloop-matter/assets/images/large.png",
+    "xlarge": "/drivers/hydraloop-matter/assets/images/xlarge.png"
   },
   "capabilities": [
     "alarm_water",
     "alarm_problem",
     "measure_content_volume",
+    "measure_tank_level",
     "meter_water",
     "onoff"
   ],
