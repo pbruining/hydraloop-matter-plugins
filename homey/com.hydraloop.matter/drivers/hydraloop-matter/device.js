@@ -1,15 +1,33 @@
 'use strict';
 
 const Homey = require('homey');
+const { OnOffCluster } = require('@project-chip/matter.js/cluster');
 
-const { ENDPOINTS, CLUSTERS, ATTRIBUTES, DIAGNOSTICS } = require('../../lib/hydraloop-data');
+const {
+  ENDPOINTS,
+  CLUSTERS,
+  ONOFF_ATTRIBUTES,
+  LEAK_ATTRIBUTES,
+  TANK_ATTRIBUTES,
+  DIAGNOSTIC_ATTRIBUTES,
+  PROCESS_TANK_ATTRIBUTES,
+  RECYCLED_WATER_ATTRIBUTES,
+  CLEANING_ATTRIBUTES,
+  FAULT_ATTRIBUTES,
+  FAULT_EVENT_ID,
+  FAULT_CODES,
+  FAULT_SEVERITIES,
+  FAULT_DISPLAY_NAMES,
+} = require('../../lib/hydraloop-data');
 
-const SENSOR_ENDPOINT = ENDPOINTS.sensor;
+const { tankReadings, PROFILES } = require('../../lib/tank-calibration');
 
-// Polling interval as a safety net on top of the Matter subscription.
-const POLL_INTERVAL_MS = 60 * 1000;
+// Polling interval, matching the Home Assistant integration (30 s). The
+// Matter subscription pushes attribute reports in real time; the poll is a
+// safety net (and the initial full state read).
+const POLL_INTERVAL_MS = 30 * 1000;
 
-// Matter.js NodeStates (from @project-chip/matter.js PairedNode)
+// Matter.js PairedNode states (see @project-chip/matter.js PairedNode).
 const NODE_STATE = {
   Connected: 0,
   Disconnected: 1,
@@ -17,22 +35,100 @@ const NODE_STATE = {
   WaitingForDeviceDiscovery: 3,
 };
 
+const FAULT_SEVERITY_LABELS = {
+  [FAULT_SEVERITIES.error]: 'error',
+  [FAULT_SEVERITIES.warning]: 'warning',
+  [FAULT_SEVERITIES.silentProblem]: 'silent problem',
+};
+
+/** Attribute path key, the same `endpoint/cluster/attribute` format the Home
+ * Assistant matter-server integration uses (decimal ids). */
+const key = (endpoint, cluster, attribute) => `${endpoint}/${cluster}/${attribute}`;
+
+/**
+ * All attribute paths this app reads from the Hydraloop. Paths that do not
+ * exist on a node (e.g. the side-B endpoints on a single-side ECU) simply
+ * produce per-path error reports, which are ignored.
+ */
+function pollPaths() {
+  const paths = [];
+
+  // Tank fill percentages (WaterTankLevelMonitoring / Condition).
+  for (const endpoint of [
+    ENDPOINTS.tankT3,
+    ENDPOINTS.tankT1,
+    ENDPOINTS.tankT2,
+    ENDPOINTS.tankT1SideB,
+    ENDPOINTS.tankT2SideB,
+  ]) {
+    paths.push({
+      endpointId: endpoint,
+      clusterId: CLUSTERS.waterTankLevelMonitoring,
+      attributeId: TANK_ATTRIBUTES.condition,
+    });
+  }
+
+  // Process tank (T1 + T2) measurements, standard endpoint 6 and
+  // H600 side-B endpoint 8.
+  for (const endpoint of [ENDPOINTS.tankT2, ENDPOINTS.tankT2SideB]) {
+    for (const attributeId of [
+      PROCESS_TANK_ATTRIBUTES.t1Pressure,
+      PROCESS_TANK_ATTRIBUTES.t2Pressure,
+      PROCESS_TANK_ATTRIBUTES.leveledT2,
+      PROCESS_TANK_ATTRIBUTES.volumeRatio,
+    ]) {
+      paths.push({ endpointId: endpoint, clusterId: CLUSTERS.hydraloopProcessTanks, attributeId });
+    }
+  }
+
+  // Recycled water counters (total + period counters).
+  for (const attributeId of [
+    RECYCLED_WATER_ATTRIBUTES.total,
+    RECYCLED_WATER_ATTRIBUTES.today,
+    RECYCLED_WATER_ATTRIBUTES.week,
+    RECYCLED_WATER_ATTRIBUTES.month,
+  ]) {
+    paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopRecycledWater, attributeId });
+  }
+
+  // HDM/cloud connection diagnostics (attribute 0..15).
+  for (let attributeId = 0; attributeId <= DIAGNOSTIC_ATTRIBUTES.cloudLoggingEndpointRam; attributeId += 1) {
+    paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopDiagnostics, attributeId });
+  }
+
+  // Active faults, cleaning status, native leak sensor, cloud logging state,
+  // and the root endpoint vendor name (identification).
+  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopFaults, attributeId: FAULT_ATTRIBUTES.activeFaults });
+  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopCleaning, attributeId: CLEANING_ATTRIBUTES.status });
+  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.waterLeakSensor, attributeId: LEAK_ATTRIBUTES.leak });
+  paths.push({ endpointId: ENDPOINTS.cloudLogging, clusterId: CLUSTERS.onOff, attributeId: ONOFF_ATTRIBUTES.state });
+  paths.push({ endpointId: ENDPOINTS.root, clusterId: CLUSTERS.basicInformation, attributeId: 3 });
+
+  return paths;
+}
+
 /**
  * Device representing one Hydraloop ECU, commissioned to this app's Matter
  * fabric during pairing (see driver.js onPair).
  *
- * Capability mapping (v0.1, standard clusters only):
- *   availability (online/offline) - the node's Matter connection state, via
- *     setAvailable()/setUnavailable() (Homey has no "online" capability)
- *   alarm_water            - WaterLeakSensor.Leak: 0 = no leak, 1 = leak,
- *                            2 = leak suspected
- *   measure_content_volume - WaterTankLevelMonitoring.Condition (0-100 % of
- *                            the usable T3 tank volume) converted to liters
- *                            using the "tank_capacity" device setting
+ * Capability mapping (v0.2, ported from the Home Assistant integration):
  *
- * The vendor clusters (T3 fill 0xFFF1FC00, connection diagnostics 0xFFF1FC01)
- * and the EP2 "server logging" OnOff switch are logged for now; their full
- * mapping is a later iteration.
+ *   availability          - the node's Matter connection state (via
+ *                           setAvailable()/setUnavailable(); Homey has no
+ *                           generic "online" capability)
+ *   alarm_water           - fault 104 "Water leak" (or, if the vendor fault
+ *                           cluster is absent, the native WaterLeakSensor)
+ *   alarm_problem         - any other active fault (UV lamp, transfer, ...)
+ *   measure_content_volume - combined T1 + T2 process tank volume in liters
+ *                           (calibrated pressure -> volume per hardware
+ *                           profile; requires the 0xFFF1FC05 cluster)
+ *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
+ *                           attribute 0, liters / 1000)
+ *   onoff                 - the "cloud logging" switch (endpoint 3 OnOff)
+ *
+ * Flow trigger:
+ *   fault_changed         - fired when the active fault set changes
+ *                           (each fault raised / cleared separately)
  */
 module.exports = class HydraloopMatterDevice extends Homey.Device {
   get nodeId() {
@@ -40,12 +136,38 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   async onInit() {
+    this.data = {}; // "endpoint/cluster/attribute" -> value
+    this.activeFaultCodes = new Set();
+    this.lastLeakState = null;
+    this.vendorNameLogged = false;
+
+    this.registerCapabilityListener('onoff', async (value) => {
+      try {
+        this.log(`Cloud logging switch: ${value ? 'on' : 'off'} (user request)`);
+        await this.setCloudLogging(!!value);
+      } catch (error) {
+        this.error(`Could not change the cloud logging switch: ${error.message}`);
+        try {
+          await this.setCapabilityValue('onoff', !value);
+        } catch {
+          // keep the reported state as the last known truth
+        }
+      }
+    });
+
     this.connectAndSubscribe();
   }
 
   async onAdded() {
     this.log(`Hydraloop device added (node ${this.nodeId})`);
     this.connectAndSubscribe();
+  }
+
+  onSettings(settings) {
+    if (settings.tank_profile !== undefined) {
+      this.log(`Tank calibration profile changed to ${settings.tank_profile}`);
+      this.applyAll();
+    }
   }
 
   async onDeleted() {
@@ -75,10 +197,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       this.attributeSubscription.unsubscribe();
       this.attributeSubscription = null;
     }
+    if (this.eventSubscription) {
+      this.eventSubscription.unsubscribe();
+      this.eventSubscription = null;
+    }
     this.matterNode = null;
   }
 
   async connectAndSubscribe() {
+    if (this.matterNode) return; // idempotent (onInit + onAdded)
+
     const controller = this.driver.matterController;
     if (!controller || !controller.isRunning) {
       this.log('Matter controller is not running; cannot connect');
@@ -94,11 +222,14 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         this.handleNodeState(state);
       });
       this.attributeSubscription = node.events.attributeChanged.subscribe((report) => {
-        this.applyAttributeReport(report);
+        this.handleAttributeReport(report);
+      });
+      this.eventSubscription = node.events.eventTriggered.subscribe((report) => {
+        this.handleEventReport(report);
       });
 
       // Connect is non-blocking; autoSubscribe (controller default) sets up
-      // the subscription, after which attribute reports flow in.
+      // the subscription, after which attribute and event reports flow in.
       node.connect();
       this.log(`Connection to Hydraloop node ${this.nodeId} initiated`);
       this.handleNodeState(node.state);
@@ -114,6 +245,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     this.log(`Hydraloop node state: ${state}`);
     if (state === NODE_STATE.Connected) {
       this.setAvailableSafe(true);
+      // Full state sync after (re)connect: attribute subscriptions only
+      // report *changes* after the initial read.
+      this.pollOnce();
     } else if (state === NODE_STATE.Reconnecting) {
       this.setAvailableSafe(false, 'Reconnecting to the Hydraloop...');
     } else {
@@ -133,40 +267,271 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
   }
 
-  getTankCapacityLiters() {
-    const capacity = Number(this.getSetting('tank_capacity'));
-    return Number.isFinite(capacity) && capacity > 0 ? capacity : 117;
-  }
-
-  percentToLiters(percent) {
-    return Math.round((percent / 100) * this.getTankCapacityLiters() * 10) / 10;
-  }
-
-  applyAttributeReport(report) {
-    const { endpointId, clusterId, attributeId, value } = report.path;
-    if (endpointId !== SENSOR_ENDPOINT) return;
-
-    if (clusterId === CLUSTERS.waterLeakSensor && attributeId === ATTRIBUTES.leak) {
-      if (typeof value !== 'number') return;
-      this.setCapabilitySafe('alarm_water', value !== 0);
-      if (value !== 0) {
-        this.error(`Hydraloop leak indication: ${value === 1 ? 'leak' : 'leak suspected'}`);
-      }
-    } else if (
-      clusterId === CLUSTERS.waterTankLevelMonitoring &&
-      attributeId === ATTRIBUTES.tankCondition
-    ) {
-      if (typeof value === 'number' && value >= 0 && value <= 100) {
-        this.setCapabilitySafe('measure_content_volume', this.percentToLiters(value));
-      }
-    } else if (clusterId === CLUSTERS.vendorT3Fill && attributeId === ATTRIBUTES.t3Fill) {
-      if (value !== null && typeof value === 'number' && value >= 0 && value <= 100) {
-        this.setCapabilitySafe('measure_content_volume', this.percentToLiters(value));
-      }
-    } else if (clusterId === CLUSTERS.vendorConnectionDiagnostics) {
-      const name = Object.entries(DIAGNOSTICS).find(([key, id]) => id === attributeId)?.[0];
-      this.log(`Hydraloop diagnostics ${name || attributeId}: ${JSON.stringify(value)}`);
+  handleAttributeReport(report) {
+    try {
+      const { endpointId, clusterId, attributeId } = report.path;
+      this.data[key(endpointId, clusterId, attributeId)] = report.value;
+      this.applyAll();
+    } catch (error) {
+      this.log(`Could not handle an attribute report: ${error.message}`);
     }
+  }
+
+  /**
+   * Cluster event reports. The FaultChanged event (vendor cluster
+   * 0xFFF1FC04, event 0) triggers an immediate refresh so the flow trigger
+   * fires without waiting for the 30 s poll. The event payload is only used
+   * as a wake-up signal; the authoritative state is the ActiveFaults
+   * attribute, which is decoded positionally or by name.
+   */
+  handleEventReport(report) {
+    try {
+      const { endpointId, clusterId, eventId } = report.path;
+      const eventNumber = report.events && report.events.length ? report.events[0].eventNumber : null;
+
+      if (clusterId === CLUSTERS.hydraloopFaults && eventId === FAULT_EVENT_ID) {
+        this.log(`FaultChanged event (Matter event #${eventNumber}); refreshing fault state`);
+        this.pollOnce();
+        return;
+      }
+
+      // Log other vendor events for now (first sight is interesting).
+      this.log(`Matter event: endpoint ${endpointId}, cluster ${clusterId}, event ${eventId}`);
+    } catch (error) {
+      this.log(`Could not handle an event report: ${error.message}`);
+    }
+  }
+
+  /**
+   * Decode the ActiveFaults attribute value. Depending on whether the
+   * Hydraloop faults model is loaded into matter.js, entries are named
+   * objects ({ Code, Name, Severity }) or positional arrays
+   * ([code, name, severity]); numeric-keyed objects are handled as well.
+   *
+   * @returns {Array<{code: number, name: string, severity: number|null}>|null}
+   */
+  decodeFaults(raw) {
+    if (!Array.isArray(raw)) return null;
+
+    const faults = [];
+    for (const item of raw) {
+      let code;
+      let name;
+      let severity;
+
+      if (Array.isArray(item)) {
+        [code, name, severity] = item;
+      } else if (item && typeof item === 'object') {
+        code = item.Code !== undefined ? item.Code : item.code !== undefined ? item.code : item[0];
+        name = item.Name !== undefined ? item.Name : item.name !== undefined ? item.name : item[1];
+        severity = item.Severity !== undefined ? item.Severity : item.severity !== undefined ? item.severity : item[2];
+      }
+
+      if (typeof code !== 'number') continue;
+      faults.push({
+        code,
+        name: typeof name === 'string' && name ? name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`,
+        severity: typeof severity === 'number' ? severity : null,
+      });
+    }
+    return faults;
+  }
+
+  getTankProfile() {
+    const profile = String(this.getSetting('tank_profile') || 'V2_0');
+    return PROFILES[profile] ? profile : 'V2_0';
+  }
+
+  /**
+   * Recompute all capability values from the cached attribute data and fire
+   * flow triggers for changed faults. Called on every attribute report and
+   * after each poll.
+   */
+  applyAll() {
+    try {
+      const data = this.data;
+
+      // --- Faults -----------------------------------------------------
+      const faultsRaw = data[key(ENDPOINTS.server, CLUSTERS.hydraloopFaults, FAULT_ATTRIBUTES.activeFaults)];
+      const faults = faultsRaw !== undefined ? this.decodeFaults(faultsRaw) : null;
+      const currentCodes = new Set(faults ? faults.map((fault) => fault.code) : []);
+
+      const leakAttribute = data[key(ENDPOINTS.server, CLUSTERS.waterLeakSensor, LEAK_ATTRIBUTES.leak)];
+      const leakActive = faults
+        ? currentCodes.has(FAULT_CODES.waterLeak)
+        : typeof leakAttribute === 'number' && leakAttribute !== 0;
+      const problemActive = faults
+        ? [...currentCodes].some((code) => code !== FAULT_CODES.waterLeak)
+        : false;
+
+      // --- Process tank volume (T1 + T2) ------------------------------
+      let volume = null;
+      const profile = this.getTankProfile();
+      const sides = [];
+      for (const endpoint of [ENDPOINTS.tankT2, ENDPOINTS.tankT2SideB]) {
+        if (
+          Object.prototype.hasOwnProperty.call(
+            data,
+            key(endpoint, CLUSTERS.hydraloopProcessTanks, PROCESS_TANK_ATTRIBUTES.t1Pressure),
+          ) ||
+          Object.prototype.hasOwnProperty.call(
+            data,
+            key(endpoint, CLUSTERS.hydraloopProcessTanks, PROCESS_TANK_ATTRIBUTES.volumeRatio),
+          )
+        ) {
+          sides.push(endpoint);
+        }
+      }
+      if (sides.length > 0) {
+        const readings = tankReadings(data, sides, profile);
+        volume = readings.details.leveled_liters;
+        if (volume === undefined || volume === null) {
+          this.log(
+            'Process tank cluster present but no leveled volume data yet; ' +
+              'measure_content_volume stays at its previous value',
+          );
+        }
+      }
+
+      // --- Recycled water total (L -> m3) ------------------------------
+      const totalLiters = data[key(ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.total)];
+      const totalCubicMeters =
+        typeof totalLiters === 'number' && totalLiters >= 0 ? Math.round((totalLiters / 1000) * 1000) / 1000 : null;
+
+      // --- Cloud logging switch ----------------------------------------
+      const cloudState = data[key(ENDPOINTS.cloudLogging, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+      const cloudOn = typeof cloudState === 'boolean' ? cloudState : null;
+
+      // --- Apply --------------------------------------------------------
+      this.setCapabilitySafe('alarm_water', leakActive);
+      this.setCapabilitySafe('alarm_problem', problemActive);
+      if (volume !== undefined && volume !== null) {
+        this.setCapabilitySafe('measure_content_volume', volume);
+      }
+      if (totalCubicMeters !== null) {
+        this.setCapabilitySafe('meter_water', totalCubicMeters);
+      }
+      if (cloudOn !== null) {
+        this.setCapabilitySafe('onoff', cloudOn);
+      }
+
+      if (leakActive !== this.lastLeakState) {
+        this.log(`Hydraloop leak state: ${leakActive ? 'LEAK (alarm raised)' : 'ok'}`);
+        this.lastLeakState = leakActive;
+      }
+
+      // --- Identification (log once) -------------------------------------
+      const vendorName = data[key(ENDPOINTS.root, CLUSTERS.basicInformation, 3)];
+      if (vendorName !== undefined && !this.vendorNameLogged) {
+        this.vendorNameLogged = true;
+        if (vendorName === 'Hydraloop') {
+          this.log('Vendor name confirmed: Hydraloop');
+        } else {
+          this.log(`WARNING: vendor name is "${vendorName}", expected "Hydraloop"`);
+        }
+      }
+
+      // --- Fault change events -> flow trigger ---------------------------
+      this.fireFaultChangeEvents(this.activeFaultCodes, currentCodes, faults);
+      this.activeFaultCodes = currentCodes;
+    } catch (error) {
+      this.log(`Could not apply the Hydraloop data: ${error.message}`);
+    }
+  }
+
+  /**
+   * Compare the previous and the current active fault set; fire the
+   * fault_changed flow trigger for every fault that was raised or cleared.
+   */
+  fireFaultChangeEvents(previousCodes, currentCodes, faults) {
+    const byCode = new Map((faults || []).map((fault) => [fault.code, fault]));
+
+    for (const code of currentCodes) {
+      if (!previousCodes.has(code)) {
+        this.fireFaultTrigger('raised', code, byCode.get(code) || null);
+      }
+    }
+    for (const code of previousCodes) {
+      if (!currentCodes.has(code)) {
+        this.fireFaultTrigger('cleared', code, null);
+      }
+    }
+  }
+
+  fireFaultTrigger(eventType, code, fault) {
+    const name = fault && fault.name ? fault.name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`;
+    const severity =
+      fault && fault.severity !== null ? FAULT_SEVERITY_LABELS[fault.severity] || String(fault.severity) : 'unknown';
+
+    if (eventType === 'raised') {
+      this.error(`Hydraloop fault raised: ${code} (${name}, severity ${severity})`);
+    } else {
+      this.log(`Hydraloop fault cleared: ${code} (${name})`);
+    }
+
+    const triggerCard = this.homey.flow.getDeviceTriggerCard('fault_changed');
+    try {
+      const promise = triggerCard.trigger(this, {
+        event_type: eventType,
+        fault_code: code,
+        fault_name: name,
+        severity,
+      });
+      if (promise && typeof promise.catch === 'function') {
+        promise.catch((error) => {
+          this.log(`Could not fire the fault_changed flow trigger: ${error.message}`);
+        });
+      }
+    } catch (error) {
+      this.log(`Could not fire the fault_changed flow trigger: ${error.message}`);
+    }
+  }
+
+  /**
+   * Set the "cloud logging" switch (endpoint 3, OnOff) and verify the
+   * device actually applied the change (same double-check as the Home
+   * Assistant integration: OnOff state + stored permission attribute).
+   */
+  async setCloudLogging(on) {
+    const node = this.matterNode;
+    if (!node) throw new Error('Not connected to the Hydraloop');
+    if (node.state !== NODE_STATE.Connected) throw new Error('The Hydraloop is not connected');
+
+    const clusterClient = node.getClusterClientForDevice(ENDPOINTS.cloudLogging, OnOffCluster);
+    if (!clusterClient) {
+      throw new Error('The OnOff cluster (endpoint 3) is not available on this Hydraloop');
+    }
+
+    if (on) {
+      await clusterClient.on();
+    } else {
+      await clusterClient.off();
+    }
+
+    // Read back after a short grace period.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const client = await node.getInteractionClient();
+    const reports = await client.getMultipleAttributes({
+      attributes: [
+        { endpointId: ENDPOINTS.cloudLogging, clusterId: CLUSTERS.onOff, attributeId: ONOFF_ATTRIBUTES.state },
+        {
+          endpointId: ENDPOINTS.server,
+          clusterId: CLUSTERS.hydraloopDiagnostics,
+          attributeId: DIAGNOSTIC_ATTRIBUTES.cloudLoggingPermission,
+        },
+      ],
+    });
+    for (const report of reports) {
+      if (!report || !report.path || report.error !== undefined) continue;
+      this.data[key(report.path.endpointId, report.path.clusterId, report.path.attributeId)] = report.value;
+    }
+
+    const state = this.data[key(ENDPOINTS.cloudLogging, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+    if (typeof state === 'boolean' && state !== on) {
+      throw new Error(`The Hydraloop did not confirm the change (switch is now ${state ? 'on' : 'off'})`);
+    }
+
+    this.applyAll();
   }
 
   async setCapabilitySafe(capabilityId, value) {
@@ -187,21 +552,17 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   async pollOnce() {
     const node = this.matterNode;
     if (!node || node.state !== NODE_STATE.Connected) return;
+
     try {
       const client = await node.getInteractionClient();
-      const reports = await client.getMultipleAttributes({
-        attributes: [
-          { endpointId: SENSOR_ENDPOINT, clusterId: CLUSTERS.waterLeakSensor, attributeId: ATTRIBUTES.leak },
-          {
-            endpointId: SENSOR_ENDPOINT,
-            clusterId: CLUSTERS.waterTankLevelMonitoring,
-            attributeId: ATTRIBUTES.tankCondition,
-          },
-        ],
-      });
+      const reports = await client.getMultipleAttributes({ attributes: pollPaths() });
       for (const report of reports) {
-        this.applyAttributeReport(report);
+        // Per-path errors (e.g. endpoints that do not exist) carry an
+        // `error` field; those paths are simply absent from the data map.
+        if (!report || !report.path || report.error !== undefined) continue;
+        this.data[key(report.path.endpointId, report.path.clusterId, report.path.attributeId)] = report.value;
       }
+      this.applyAll();
     } catch (error) {
       this.log(`Polling the Hydraloop failed: ${error.message}`);
     }

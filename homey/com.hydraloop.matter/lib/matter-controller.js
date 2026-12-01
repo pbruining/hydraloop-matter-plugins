@@ -44,6 +44,7 @@ class MatterControllerError extends Error {
 
 class MatterController {
   static nodeJsPlatformRegistered = false;
+  static hydraloopModelRegistered = false;
   /**
    * @param {object} options
    * @param {string} options.dataDir Directory for the fabric storage file.
@@ -112,10 +113,69 @@ class MatterController {
     MatterController.nodeJsPlatformRegistered = true;
   }
 
+  /**
+   * Register the Hydraloop vendor "faults" cluster model so matter.js can
+   * decode the FaultChanged event fields (code / name / severity / active)
+   * by name. Mirrors the model the Home Assistant matter-server integration
+   * loads (home_assistant/matter_server/hydraloop-faults.mjs).
+   *
+   * Best effort: if the model API differs the event data simply falls back
+   * to positional decoding in the device driver.
+   */
+  static registerHydraloopModel() {
+    if (MatterController.hydraloopModelRegistered) return;
+    MatterController.hydraloopModelRegistered = true;
+
+    try {
+      const { Matter, ClusterModel } = require('@matter/model');
+
+      const field = (id, name, type) => ({ tag: 'field', id, name, type, conformance: 'M' });
+      const faultFields = () => [
+        field(0, 'Code', 'uint8'),
+        field(1, 'Name', 'string'),
+        field(2, 'Severity', 'uint8'),
+      ];
+
+      Matter.children.push(
+        new ClusterModel({
+          id: 0xfff1fc04,
+          name: 'HydraloopFaults',
+          classification: 'application',
+          children: [
+            { tag: 'attribute', id: 0xfffd, name: 'ClusterRevision', type: 'ClusterRevision', default: 1 },
+            { tag: 'datatype', name: 'FaultStruct', type: 'struct', children: faultFields() },
+            {
+              tag: 'attribute',
+              id: 0,
+              name: 'ActiveFaults',
+              type: 'list',
+              access: 'R V',
+              conformance: 'M',
+              children: [{ tag: 'field', name: 'entry', type: 'FaultStruct' }],
+            },
+            {
+              tag: 'event',
+              id: 0,
+              name: 'FaultChanged',
+              priority: 'info',
+              access: 'V',
+              conformance: 'M',
+              children: [...faultFields(), field(3, 'Active', 'bool')],
+            },
+          ],
+        }),
+      );
+    } catch (error) {
+      // Decoding degrades to positional values; not fatal.
+      console.log(`Could not register the Hydraloop faults model: ${error.message}`);
+    }
+  }
+
   async start() {
     if (this.isRunning) return;
 
     MatterController.registerNodeJsPlatform();
+    MatterController.registerHydraloopModel();
 
     this.storage = new FileJsonStorage(path.join(this.dataDir, 'matter-fabric.json'));
     this.storage.initialize();

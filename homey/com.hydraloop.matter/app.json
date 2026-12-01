@@ -30,6 +30,64 @@
     "email": "p.bruining@gmail.com"
   },
   "brandColor": "#2176d6",
+  "flow": {
+    "triggers": [
+      {
+        "id": "fault_changed",
+        "title": {
+          "en": "A Hydraloop fault changed",
+          "nl": "Een Hydraloop storing is gewijzigd"
+        },
+        "titleFormatted": {
+          "en": "Hydraloop fault [[fault_name]] ([[fault_code]]) was [[event_type]] with severity [[severity]]",
+          "nl": "Hydraloop storing [[fault_name]] ([[fault_code]]) is [[event_type]] met ernst [[severity]]"
+        },
+        "hints": {
+          "en": "Triggers for every Hydraloop fault that is raised or cleared: water leak, UV lamp fault, a failed water transfer or any other reported fault. Useful for notifications when the Hydraloop has a problem.",
+          "nl": "Werkt voor elke Hydraloop storing die ontstaat of weer verdwijnt: watersensor (lek), UV-lamp storing, een mislukt watertransport of een andere gemelde storing. Nuttig voor meldingen als de Hydraloop een probleem heeft."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=hydraloop-matter"
+          },
+          {
+            "type": "text",
+            "name": "event_type",
+            "title": {
+              "en": "Event type",
+              "nl": "Soort gebeurtenis"
+            }
+          },
+          {
+            "type": "number",
+            "name": "fault_code",
+            "title": {
+              "en": "Fault code",
+              "nl": "Storingscode"
+            }
+          },
+          {
+            "type": "text",
+            "name": "fault_name",
+            "title": {
+              "en": "Fault name",
+              "nl": "Storingsnaam"
+            }
+          },
+          {
+            "type": "text",
+            "name": "severity",
+            "title": {
+              "en": "Severity",
+              "nl": "Ernst"
+            }
+          }
+        ]
+      }
+    ]
+  },
   "drivers": [
     {
       "name": {
@@ -46,7 +104,10 @@
       },
       "capabilities": [
         "alarm_water",
-        "measure_content_volume"
+        "alarm_problem",
+        "measure_content_volume",
+        "meter_water",
+        "onoff"
       ],
       "capabilitiesOptions": {
         "measure_content_volume": {
@@ -55,19 +116,33 @@
       },
       "settings": [
         {
-          "type": "number",
-          "id": "tank_capacity",
+          "type": "dropdown",
+          "id": "tank_profile",
           "label": {
-            "en": "T3 tank capacity (liters)",
-            "nl": "Inhoud T3 tank (liter)"
+            "en": "Hydraloop hardware profile",
+            "nl": "Hydraloop hardware profiel"
           },
-          "description": {
-            "en": "Usable volume of the T3 tank in liters, used to convert the tank level percentage to liters. H300: about 117 liters, H600: about 280 liters.",
-            "nl": "Bruikbare inhoud van de T3 tank in liter, gebruikt om het tankniveau in procenten om te rekenen naar liter. H300: circa 117 liter, H600: circa 280 liter."
+          "hint": {
+            "en": "Calibration profile for the T1 + T2 tank volume. 2.x hardware (current models) uses V2_0; older 1.4/1.5 hardware uses V1_5.",
+            "nl": "Kalibratieprofiel voor het volume van de T1 + T2 tanks. Hardware 2.x (huidige modellen) gebruikt V2_0; oudere 1.4/1.5 hardware gebruikt V1_5."
           },
-          "default": 117,
-          "min": 1,
-          "max": 1000
+          "value": "V2_0",
+          "values": [
+            {
+              "id": "V2_0",
+              "label": {
+                "en": "2.x (default)",
+                "nl": "2.x (standaard)"
+              }
+            },
+            {
+              "id": "V1_5",
+              "label": {
+                "en": "1.4 / 1.5",
+                "nl": "1.4 / 1.5"
+              }
+            }
+          ]
         }
       ],
       "id": "hydraloop-matter",
