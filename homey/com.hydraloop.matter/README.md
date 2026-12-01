@@ -116,11 +116,12 @@ Commissioning a real Hydraloop needs a Matter-capable network path between the
 device and the controller (mDNS discovery + direct UDP), so the controller
 must be on the same L2 segment as the Hydraloop. Two options:
 
-- `homey app run -r` - run on the Homey Pro itself (the recommended path), or
-- `homey app run -n host` - run in Docker on the same machine/LAN as the
-  Hydraloop with host networking, so the container shares the host's
-  network stack (the default Docker bridge network isolates mDNS multicast
-  from the LAN).
+- `homey app run -r` - run on the Homey Pro itself (the recommended path;
+  the Pro is on the Hydraloop's LAN), or
+- `homey app run -n host` - run in Docker on a Linux machine that is itself
+  on the Hydraloop's LAN, so the container shares that network stack.
+  (On macOS with Docker Desktop the containers run in a Linux VM, so
+  `host` networking does NOT reach the Mac's LAN - use `-r` there.)
 
 A plain `homey app run` (bridge network) still boots the full Matter stack -
 fabric creation, storage, mDNS advertisement - and is enough to verify the
