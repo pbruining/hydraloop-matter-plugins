@@ -1,12 +1,15 @@
 """Tank, recycled water, cleaning and connection diagnostic sensors."""
 
+from datetime import UTC, datetime
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.helpers import entity_registry as er
 from homeassistant.const import EntityCategory, MAX_LENGTH_STATE_STATE, PERCENTAGE, UnitOfVolume
 
-from . import CLEANING, DIAGNOSTICS, FAULT_PATH, PROCESS_TANKS, RECYCLED_WATER, TANK
+from . import CLEANING, DIAGNOSTICS, FAULT_PATH, PROCESS_TANKS, RECYCLED_WATER, RECYCLED_WATER_PATH, TANK
 from .faults import decode_fault, fault_summary
 from .entity import HydraloopEntity
+from .recycled_water import PERIOD_KEYS
 from .tank_levels import tank_readings
 
 DIAGNOSTIC_KEYS = (
@@ -22,6 +25,18 @@ class HydraloopSensor(HydraloopEntity, SensorEntity):
     @property
     def native_value(self):
         return self.value
+
+
+class LastSelfCleaningSensor(HydraloopSensor):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:water-sync"
+
+    @property
+    def native_value(self):
+        timestamp = self.value
+        if type(timestamp) is int and 0 < timestamp <= 0xFFFFFFFF:
+            return datetime.fromtimestamp(timestamp, UTC)
+        return None
 
 
 class FaultListSensor(HydraloopSensor):
@@ -98,9 +113,10 @@ class RecycledWaterSensor(HydraloopSensor):
     _attr_device_class = SensorDeviceClass.WATER
     _attr_native_unit_of_measurement = UnitOfVolume.LITERS
 
-    def __init__(self, coordinator, attribute, translation_key):
-        super().__init__(coordinator, f"1/{RECYCLED_WATER}/{attribute}", translation_key)
-        self._attr_state_class = SensorStateClass.TOTAL if attribute == 0 else SensorStateClass.TOTAL_INCREASING
+    _attr_state_class = SensorStateClass.TOTAL
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator, RECYCLED_WATER_PATH, "recycled_total")
 
     @property
     def native_value(self):
@@ -110,6 +126,28 @@ class RecycledWaterSensor(HydraloopSensor):
     @property
     def available(self):
         return super().available and self.native_value is not None
+
+
+class RecycledWaterPeriodSensor(HydraloopSensor):
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_native_unit_of_measurement = UnitOfVolume.LITERS
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, coordinator, index, key):
+        # Retain registry IDs and history for the existing Home Assistant period sensors.
+        super().__init__(coordinator, f"1/{RECYCLED_WATER}/{index}", key)
+        self.path = key
+
+    @property
+    def native_value(self):
+        return self.value[0] if self.value is not None else None
+
+    @property
+    def extra_state_attributes(self):
+        if self.value is None:
+            return None
+        liters, start = self.value
+        return {"recycled_liters": liters, "period_start": start.isoformat()}
 
 
 class CombinedTankSensor(HydraloopSensor):
@@ -141,9 +179,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     cleaning._attr_icon = "mdi:water-sync"
     entities = [cleaning,
                 FaultCountSensor(coord, FAULT_PATH, "fault_count"), ActiveFaultsSensor(coord)]
-    if coord.supports(f"1/{RECYCLED_WATER}/0"):
-        keys = ("recycled_total", "recycled_today", "recycled_week", "recycled_month")
-        entities.extend(RecycledWaterSensor(coord, attr, key) for attr, key in enumerate(keys))
+    last_self_cleaning = f"1/{CLEANING}/1"
+    if last_self_cleaning in coord.data:
+        entities.append(LastSelfCleaningSensor(coord, last_self_cleaning, "last_self_cleaning"))
+    if coord.supports(RECYCLED_WATER_PATH):
+        entities.append(RecycledWaterSensor(coord))
+        entities.extend(RecycledWaterPeriodSensor(coord, index, key)
+                        for index, key in enumerate(PERIOD_KEYS, start=1))
     process_endpoints = [ep for ep in (6, 8) if coord.supports(f"{ep}/{PROCESS_TANKS}/2")]
     registry = er.async_get(hass)
     new_combined = False

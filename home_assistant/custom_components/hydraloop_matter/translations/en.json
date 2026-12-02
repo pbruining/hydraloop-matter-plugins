@@ -5,6 +5,7 @@
       "active_faults": {"name": "Active faults"},
       "fault_count": {"name": "Fault count"},
       "cleaning_status": {"name": "Cleaning status"},
+      "last_self_cleaning": {"name": "Last self-cleaning"},
       "combined_tank_level": {"name": "Cleaning tanks"},
       "t1_level": {"name": "T1 tank level"},
       "t2_level": {"name": "T2 tank level"},
@@ -32,6 +33,10 @@
     },
     "binary_sensor": {"cloud_connected": {"name": "Cloud connected"}},
     "switch": {"cloud_logging": {"name": "Cloud logging"}},
+    "button": {
+      "empty_cleaning_tanks": {"name": "Empty cleaning tanks"},
+      "empty_reusable_water_tank": {"name": "Empty reusable water tank"}
+    },
     "event": {
       "fault_changed": {
         "name": "Fault changed",

@@ -14,21 +14,25 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .recycled_water import RecycledWaterPeriods
 from .tank_levels import PROCESS_TANKS, TANK
 
 DOMAIN = "hydraloop_matter"
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.EVENT]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.EVENT, Platform.BUTTON]
 FAULTS = 0xFFF1FC04
 FAULT_PATH = f"1/{FAULTS}/0"
 DIAGNOSTICS = 0xFFF1FC01
 CLEANING = 0xFFF1FC02
 RECYCLED_WATER = 0xFFF1FC07
+RECYCLED_WATER_PATH = f"1/{RECYCLED_WATER}/0"
 CLOUD = 0x0006
 CLOUD_PATH = f"3/{CLOUD}/0"
+VALVE = 0x0081
+VALVE_STATE = 4
 
 
 async def async_setup(hass, config):
-    scripts = {"tank-details.js": "1.3.1", "dashboard.js": "1.4.1"}
+    scripts = {"tank-details.js": "1.3.1", "dashboard.js": "1.8.0"}
     await hass.http.async_register_static_paths([
         StaticPathConfig(f"/{DOMAIN}/{script}", str(Path(__file__).with_name(script)), True)
         for script in scripts
@@ -53,6 +57,7 @@ class HydraloopCoordinator(DataUpdateCoordinator):
         self.matter_entry = entry.data["matter_entry"]
         self.fabric = entry.data["fabric"]
         self.identifier = None
+        self.recycled_water = RecycledWaterPeriods()
 
     def client(self):
         client = matter_client(self.hass, self.matter_entry)
@@ -65,13 +70,23 @@ class HydraloopCoordinator(DataUpdateCoordinator):
             client = self.client()
             self.identifier = get_node_device_identifier(client.server_info, self.node_id)
             async with asyncio.timeout(20):
-                return await client.read_attribute(self.node_id, [
+                data = await client.read_attribute(self.node_id, [
                     "*/29/1", f"*/{TANK}/0", f"*/{PROCESS_TANKS}/*", FAULT_PATH,
-                    f"1/{CLEANING}/0", f"1/{DIAGNOSTICS}/*", CLOUD_PATH,
-                    f"1/{RECYCLED_WATER}/*",
+                    f"1/{CLEANING}/*", f"1/{DIAGNOSTICS}/*", CLOUD_PATH,
+                    RECYCLED_WATER_PATH, f"*/{VALVE}/{VALVE_STATE}",
                 ])
         except Exception as err:
             raise UpdateFailed(f"Could not read Hydraloop node {self.node_id}: {err}") from err
+        total = data.get(RECYCLED_WATER_PATH)
+        if type(total) is int and 0 <= total <= 0xFFFFFFFF:
+            registry = er.async_get(self.hass)
+            unique_id = f"{self.identifier[1]}-{RECYCLED_WATER_PATH}"
+            entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+            try:
+                data.update(await self.recycled_water.async_update(self.hass, entity_id, total))
+            except Exception:
+                self.logger.debug("Could not calculate recycled water period totals", exc_info=True)
+        return data
 
     def supports(self, path):
         endpoint, cluster, _ = path.split("/")

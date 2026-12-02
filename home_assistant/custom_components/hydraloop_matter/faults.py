@@ -1,10 +1,17 @@
 """Decode the Hydraloop controller's vendor-defined Matter fault structure."""
 
 SEVERITIES = {1: "error", 2: "warning", 3: "silent_problem"}
+TOILET_PIPE_LEAK = 20
 DISPLAY_NAMES = {
     1: "UV lamp fault",
     2: "Water transfer to the storage tank failed",
-    104: "Water leak",
+    11: "Release air valve may be stuck open, or T2 may have an air leak",
+    TOILET_PIPE_LEAK: "Possible toilet leak",
+    26: "Backup water valve stuck on T4",
+    27: "Backup water valve stuck on T3",
+    36: "Release air valve failed to open",
+    47: "Transfer piping is getting clogged",
+    104: "Ongoing leaking toilet/wash machine",
 }
 
 
@@ -35,5 +42,7 @@ def decode_fault(data):
                             enumerate(("code", "name", "severity")))
     if type(code) is not int or not isinstance(name, str) or type(severity) is not int:
         return None
+    # The ECU classifies the toilet leak as a silent problem. Show it as a warning in Home Assistant.
+    severity_label = "warning" if code == TOILET_PIPE_LEAK and severity == 3 else SEVERITIES.get(severity, severity)
     return {"code": code, "name": name, "display_name": DISPLAY_NAMES.get(code, name),
-            "severity": SEVERITIES.get(severity, severity)}
+            "severity": severity_label}
