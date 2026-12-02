@@ -1,5 +1,20 @@
 # Hydraloop Matter plugins
 
+## Prerequisites
+
+### Supported Hydraloop
+
+Use a **Hydraloop V2.0 or V2.1** with a serial number of `HA2221XXXX` or higher. Older Hydraloop versions are unsupported. Look for **S/N** on the label at the top-right corner of the device.
+
+<img src="docs/hydraloop-serial-label.jpeg" width="420" alt="Hydraloop identification label with the serial number marked S/N above the barcode.">
+
+### Home automation system
+
+Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to set up a system, follow the official guide for your platform.
+
+- [Install Home Assistant OS](https://www.home-assistant.io/installation/)
+- [Set up Homey Pro](https://support.homey.app/hc/en-us/articles/9256599631388-Set-up-your-Homey-Pro)
+
 ## Prepare the Hydraloop for Matter pairing
 
 1. Get your Matter pairing code from either of these sources.
