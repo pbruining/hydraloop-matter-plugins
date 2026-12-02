@@ -1,12 +1,21 @@
 # Hydraloop Matter plugins
 
+## Prepare the Hydraloop for Matter pairing
+
+1. Get your Matter pairing code from either of these sources.
+
+   - **Email.** Find the code in the email you received from Hydraloop.
+   - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
+
+2. Connect the Hydraloop to the same local network as Home Assistant or Homey. Matter discovery needs IPv6 and multicast DNS on that network. If you used the captive portal, reconnect your phone or computer to your local network before continuing.
+
+Continue with [Home Assistant](#home-assistant) or [Homey](#homey).
+
 ## Home Assistant
 
 ### Pair the Hydraloop
 
-1. The Hydraloop ECU and Home Assistant must be on the same local network for pairing. Matter discovery needs IPv6 and multicast DNS on that network.
-
-2. In Home Assistant OS, go to **Settings → Devices & services → Add integration**, select **Matter**, and accept the default connection option to install the official Matter Server app. If Matter is already configured, continue to step 3.
+1. In Home Assistant OS, go to **Settings → Devices & services → Add integration**, select **Matter**, and accept the default connection option to install the official Matter Server app. If Matter is already configured, continue to step 2.
 
    <details>
    <summary>Show Add integration and the Matter search result</summary>
@@ -17,7 +26,7 @@
 
    </details>
 
-3. Before pairing, open **Settings → Apps → Matter Server → Configuration**, turn on **Enable test-net DCL usage**, and select **Save**. Then open the **Info** tab and select **Restart**.
+2. Before pairing, open **Settings → Apps → Matter Server → Configuration**, turn on **Enable test-net DCL usage**, and select **Save**. Then open the **Info** tab and select **Restart**.
 
    <details>
    <summary>Show the test-net DCL setting and Matter Server restart</summary>
@@ -30,13 +39,7 @@
 
    </details>
 
-4. Get your Matter pairing code from either of these sources.
-
-   - **Email.** Find the code in the email you received from Hydraloop.
-   - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
-
-   Before continuing, connect the Hydraloop and your phone or computer to the same local network as Home Assistant. Enter the code in **Share code** in the next step.
-5. In the Matter Server app's **Info** tab, select **Open Web UI**. In the dashboard, select **Commission node → Commission existing device**. This option pairs a device that's already on the local network, including an unpaired ECU. Enter the setup code in **Share code**, select **Commission**, and confirm that the Hydraloop appears under **Settings → Connectivity → Matter → Devices** in Home Assistant.
+3. In the Matter Server app's **Info** tab, select **Open Web UI**. In the dashboard, select **Commission node → Commission existing device**. This option pairs a device that's already on the local network, including an unpaired ECU. Enter the setup code in **Share code**, select **Commission**, and confirm that the Hydraloop appears under **Settings → Connectivity → Matter → Devices** in Home Assistant.
 
    <details>
    <summary>Show the commissioning screens and paired device</summary>
