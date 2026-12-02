@@ -4,14 +4,7 @@
 
 ### Pair the Hydraloop
 
-1. Connect the Hydraloop ECU to the same local network as Home Assistant. Matter discovery needs IPv6 and multicast DNS on that network.
-
-   <details>
-   <summary>Show the network adapter settings</summary>
-
-   ![Arrow pointing to Network Adapter in Home Assistant network settings](home_assistant/docs/setup/network-adapter.png)
-
-   </details>
+1. The Hydraloop ECU and Home Assistant must be on the same local network for pairing. Matter discovery needs IPv6 and multicast DNS on that network.
 
 2. In Home Assistant OS, go to **Settings → Devices & services → Add integration**, select **Matter**, and accept the default connection option to install the official Matter Server app. If Matter is already configured, continue to step 3.
 
@@ -37,7 +30,12 @@
 
    </details>
 
-4. Find your Matter connection code in the email you received from Hydraloop. Keep it handy for the **Share code** field shown in the next step.
+4. Get your Matter pairing code from either of these sources.
+
+   - **Email.** Find the code in the email you received from Hydraloop.
+   - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
+
+   Before continuing, connect the Hydraloop and your phone or computer to the same local network as Home Assistant. Enter the code in **Share code** in the next step.
 5. In the Matter Server app's **Info** tab, select **Open Web UI**. In the dashboard, select **Commission node → Commission existing device**. This option pairs a device that's already on the local network, including an unpaired ECU. Enter the setup code in **Share code**, select **Commission**, and confirm that the Hydraloop appears under **Settings → Connectivity → Matter → Devices** in Home Assistant.
 
    <details>
