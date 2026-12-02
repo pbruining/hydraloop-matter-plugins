@@ -4,26 +4,107 @@
 
 ### Pair the Hydraloop
 
-1. Have the Hydraloop ECU and connected to the same local network as Home Assistant (no internet needed). Matter discovery needs IPv6 and multicast DNS on that network.
-2. In Home Assistant OS, go to **Settings → Devices & services → Add integration**, select **Matter**, and accept the default connection option to install the official Matter Server app. For test firmware that uses development attestation certificates, turn on **Enable test-net DCL usage** in the app's **Configuration** tab and restart the app. Select **Open Web UI** to reach its dashboard.
-3. To get access to the Matter connection code, as existing user, see your email.
-4. In the Matter Server dashboard, select **Commission node → Commission existing device**. This option pairs a device that's already on the local network, including an unpaired ECU. Enter the setup code in **Share code**, select **Commission**, and confirm that the Hydraloop appears under **Settings → Connectivity → Matter → Devices** in Home Assistant.
+1. Connect the Hydraloop ECU to the same local network as Home Assistant. Matter discovery needs IPv6 and multicast DNS on that network.
+
+   <details>
+   <summary>Show the network adapter settings</summary>
+
+   ![Arrow pointing to Network Adapter in Home Assistant network settings](home_assistant/docs/setup/network-adapter.png)
+
+   </details>
+
+2. In Home Assistant OS, go to **Settings → Devices & services → Add integration**, select **Matter**, and accept the default connection option to install the official Matter Server app. If Matter is already configured, continue to step 3.
+
+   <details>
+   <summary>Show Add integration and the Matter search result</summary>
+
+   ![Arrow pointing to Add integration](home_assistant/docs/setup/add-integration.png)
+
+   ![Arrow pointing to Matter in the integration picker](home_assistant/docs/setup/select-matter.png)
+
+   </details>
+
+3. Before pairing, open **Settings → Apps → Matter Server → Configuration**, turn on **Enable test-net DCL usage**, and select **Save**. Then open the **Info** tab and select **Restart**.
+
+   <details>
+   <summary>Show the test-net DCL setting and Matter Server restart</summary>
+
+   ![Arrow pointing to the Matter Server Configuration tab](home_assistant/docs/setup/matter-server-configuration.png)
+
+   ![Arrow pointing to the enabled test-net DCL toggle](home_assistant/docs/setup/enable-test-net-dcl.png)
+
+   ![Arrow pointing to Restart in the Matter Server app](home_assistant/docs/setup/restart-matter-server.png)
+
+   </details>
+
+4. Find your Matter connection code in the email you received from Hydraloop. Keep it handy for the **Share code** field shown in the next step.
+5. In the Matter Server app's **Info** tab, select **Open Web UI**. In the dashboard, select **Commission node → Commission existing device**. This option pairs a device that's already on the local network, including an unpaired ECU. Enter the setup code in **Share code**, select **Commission**, and confirm that the Hydraloop appears under **Settings → Connectivity → Matter → Devices** in Home Assistant.
+
+   <details>
+   <summary>Show the commissioning screens and paired device</summary>
+
+   ![Arrow pointing to Open Web UI in the Matter Server app](home_assistant/docs/setup/open-matter-server-web-ui.png)
+
+   ![Arrow pointing to Commission node on the Matter Server dashboard](home_assistant/docs/setup/commission-node.png)
+
+   ![Arrow pointing to Commission existing device](home_assistant/docs/setup/commission-existing-device.png)
+
+   ![Numbered arrows pointing to the empty Share code field and Commission button](home_assistant/docs/setup/enter-share-code.png)
+
+   ![Arrow pointing to the paired Hydraloop in the Matter Server node list](home_assistant/docs/setup/paired-hydraloop.png)
+
+   </details>
 
 If the ECU is paired to another Matter controller, you can open a sharing window there and use its sharing code. Skip pairing if the ECU already appears under Home Assistant's **Matter → Devices**. [Home Assistant Matter guide](https://www.home-assistant.io/integrations/matter/)
 
 ### Install and connect the Hydraloop Matter plugin
 
-1. Copy the [hydraloop_matter integration folder](home_assistant/custom_components/hydraloop_matter) to `/config/custom_components/hydraloop_matter` on Home Assistant OS.
+1. Copy the [hydraloop_matter integration folder](home_assistant/custom_components/hydraloop_matter) to `/config/custom_components/hydraloop_matter` on Home Assistant OS. Create `custom_components` if needed.
 2. Copy [hydraloop-faults.mjs](home_assistant/matter_server/hydraloop-faults.mjs) to the Matter Server app's configuration folder, `addon_configs/core_matter_server/`. Inside that app the file is `/config/hydraloop-faults.mjs`.
-3. In the Matter Server app's **Configuration** tab, add the setting below. Preserve other environment variables. If `NODE_OPTIONS` already exists, append the two flags to that entry. This setup was tested with Matter Server app 9.2.0.
+
+   ![Arrows mapping the integration folder and Matter Server model from this repository to their destinations on Home Assistant OS](home_assistant/docs/setup/copy-plugin-files.png)
+
+3. In the Matter Server app's **Configuration** tab, add the entry shown below under **Matter Server environment variables**, then select **Save**. Preserve other environment variables. If `NODE_OPTIONS` already exists, edit it to append the two flags.
 
    ```yaml
    matter_server_env_vars:
      - NODE_OPTIONS=--experimental-import-meta-resolve --import=/config/hydraloop-faults.mjs
    ```
 
-4. Restart the Matter Server app, then restart Home Assistant. If the Hydraloop was paired before the server model was installed, open its native Matter device page and choose **Re-interview** from the device menu.
-5. In **Settings → Devices & services → Add integration**, select **Hydraloop Matter**, choose the paired ECU by serial number, and finish setup. Open the serial-numbered Hydraloop device page to check that tank readings and active faults appear.
+   <details>
+   <summary>Show the Matter Server environment variables</summary>
+
+   ![Arrow pointing to the NODE_OPTIONS entry in Matter Server environment variables](home_assistant/docs/setup/matter-server-environment-variables.png)
+
+   </details>
+
+4. Restart the Matter Server app from its **Info** tab. In Home Assistant, go to **Settings → System**, select the restart icon, and choose **Restart Home Assistant**. If the Hydraloop was paired before the server model was installed, open its native Matter device page and choose **Re-interview device** from the device menu.
+
+   <details>
+   <summary>Show the Home Assistant restart and Matter device re-interview controls</summary>
+
+   ![Arrow pointing to the restart icon at the top of System settings](home_assistant/docs/setup/home-assistant-restart-icon.png)
+
+   ![Arrow pointing to Restart Home Assistant in the restart dialog](home_assistant/docs/setup/restart-home-assistant.png)
+
+   ![Arrow pointing to Re-interview device in the Matter device menu](home_assistant/docs/setup/reinterview-device.png)
+
+   </details>
+
+5. In **Settings → Devices & services → Add integration**, select **Hydraloop Matter**. Choose the paired ECU by serial number under **Commissioned ECU**, then select **Submit**. Open the serial-numbered Hydraloop device page and confirm that tank readings and active faults appear.
+
+   <details>
+   <summary>Show integration setup and the live sensor readings</summary>
+
+   ![Arrow pointing to Hydraloop Matter in the integration picker](home_assistant/docs/setup/select-hydraloop-matter.png)
+
+   ![Numbered arrows pointing to the ECU choice with the serial number masked and the Submit button](home_assistant/docs/setup/select-hydraloop-ecu.png)
+
+   ![Arrows pointing to Active faults and T3 tank level on the Hydraloop device page](home_assistant/docs/setup/hydraloop-sensors.png)
+
+   </details>
+
+The screenshots show Home Assistant OS with Matter Server app 9.3.0.
 
 See the [Home Assistant guide](home_assistant/README.md) for dashboard setup and supported entities.
 
