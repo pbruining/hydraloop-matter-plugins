@@ -1,7 +1,7 @@
 {
   "name": {
-    "en": "Hydraloop (Matter)",
-    "nl": "Hydraloop (Matter)"
+    "en": "Hydraloop",
+    "nl": "Hydraloop"
   },
   "compatibility": "local",
   "class": "sensor",
