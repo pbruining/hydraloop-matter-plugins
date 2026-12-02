@@ -22,7 +22,11 @@
   ],
   "capabilitiesOptions": {
     "measure_content_volume": {
-      "decimals": 1
+      "decimals": 1,
+      "title": {
+        "en": "Upper tank volume",
+        "nl": "Volume T1/T2"
+      }
     }
   },
   "settings": [

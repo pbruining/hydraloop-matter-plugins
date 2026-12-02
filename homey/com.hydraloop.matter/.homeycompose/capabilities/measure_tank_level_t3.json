@@ -1,0 +1,22 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Lower tank level",
+    "nl": "Niveau T3"
+  },
+  "desc": {
+    "en": "Fill level of the lower tank (T3)",
+    "nl": "Vulstand van de onderste tank (T3)"
+  },
+  "units": {
+    "en": "%",
+    "nl": "%"
+  },
+  "min": 0,
+  "max": 100,
+  "step": 1,
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

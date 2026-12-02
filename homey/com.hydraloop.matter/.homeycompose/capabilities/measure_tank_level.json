@@ -1,8 +1,17 @@
 {
   "type": "number",
-  "title": { "en": "Tank level", "nl": "Tankniveau" },
-  "desc": { "en": "Combined fill level of all tanks", "nl": "Combined vulstand van alle tanks" },
-  "units": { "en": "%", "nl": "%" },
+  "title": {
+    "en": "Upper tank level",
+    "nl": "Niveau T1/T2"
+  },
+  "desc": {
+    "en": "Combined fill level of the upper T1 + T2 process tanks",
+    "nl": "Gecombineerde vulstand van de bovenste T1 + T2 proces tanks"
+  },
+  "units": {
+    "en": "%",
+    "nl": "%"
+  },
   "min": 0,
   "max": 100,
   "step": 1,
