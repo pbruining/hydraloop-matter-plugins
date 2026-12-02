@@ -27,6 +27,8 @@ Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to
    - **Email.** Find the code in the email you received from Hydraloop.
    - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
 
+     **Note.** If your Hydraloop is already connected to your router, temporarily turn off the router. Unplug the Hydraloop for one minute, then plug it back in while the router is still off. Turn the router back on after copying the code from the captive portal.
+
 2. Connect the Hydraloop to the same local network as Home Assistant or Homey. Matter discovery needs IPv6 and multicast DNS on that network. If you used the captive portal, reconnect your phone or computer to your local network before continuing.
 
 Continue with [Home Assistant](#home-assistant) or [Homey](#homey).
