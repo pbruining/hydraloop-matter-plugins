@@ -1,28 +1,16 @@
-<?xml version="1.0" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
- "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
-<svg version="1.0" xmlns="http://www.w3.org/2000/svg"
- width="200.000000pt" height="200.000000pt" viewBox="0 0 200.000000 200.000000"
- preserveAspectRatio="xMidYMid meet">
-<metadata>
-Created by potrace 1.16, written by Peter Selinger 2001-2019
-</metadata>
-<g transform="translate(0.000000,200.000000) scale(0.100000,-0.100000)"
-fill="#000000" stroke="none">
-<path d="M606 1834 l-26 -27 0 -807 0 -807 26 -27 27 -26 367 0 367 0 27 26
-26 27 0 807 0 807 -26 27 -27 26 -367 0 -367 0 -27 -26z m244 -46 c1 -53 -33
--783 -36 -787 -2 -1 -46 11 -98 29 l-96 32 0 343 c0 202 4 354 10 370 13 35
-40 44 138 44 l82 1 0 -32z m250 -15 c0 -27 16 -374 35 -773 19 -399 35 -746
-35 -772 l0 -48 -170 0 -170 0 0 48 c0 26 16 373 35 772 19 399 35 746 35 773
-l0 47 100 0 100 0 0 -47z m257 24 c17 -16 18 -48 21 -376 l3 -359 -96 -32
-c-53 -18 -97 -30 -99 -29 -3 4 -37 734 -36 787 l0 34 95 -4 c74 -2 98 -7 112
--21z m-637 -825 l85 -29 0 -84 c0 -46 -7 -218 -14 -383 l-14 -298 -59 4 c-99
-7 -93 -20 -96 428 -1 215 1 390 6 390 4 0 46 -13 92 -28z m658 -362 c-3 -448
-3 -421 -96 -428 l-59 -4 -14 298 c-7 165 -14 337 -14 383 l0 84 80 28 c44 15
-86 28 93 28 10 1 12 -76 10 -389z"/>
-<path d="M640 100 c0 -18 7 -20 80 -20 73 0 80 2 80 20 0 18 -7 20 -80 20 -73
-0 -80 -2 -80 -20z"/>
-<path d="M1200 100 c0 -18 7 -20 80 -20 73 0 80 2 80 20 0 18 -7 20 -80 20
--73 0 -80 -2 -80 -20z"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960">
+  <rect width="960" height="960" fill="#000000"/>
+  <g fill="#FFFFFF">
+    <!-- Tank outline: corner radius 72, line thickness 34 -->
+    <path fill-rule="evenodd" d="M350,67 h255 a72,72 0 0 1 72,72 v722 a72,72 0 0 1 -72,72 h-255 a72,72 0 0 1 -72,-72 v-722 a72,72 0 0 1 72,-72 Z M350,101 h255 a38,38 0 0 1 38,38 v698 a38,38 0 0 1 -38,38 h-255 a38,38 0 0 1 -38,-38 v-698 a38,38 0 0 1 38,-38 Z"/>
+    <!-- 2 vertical lines at x=398 and x=552 (154px apart, correct) -->
+    <rect x="381" y="101" width="34" height="782"/>
+    <rect x="535" y="101" width="34" height="782"/>
+    <!-- Horizontal lines: STRAIGHT at y=475, 34px thick -->
+    <rect x="312" y="458" width="69" height="34"/>
+    <rect x="569" y="458" width="69" height="34"/>
+    <!-- 2 feet at the bottom (28px thick) -->
+    <rect x="290" y="915" width="140" height="28" rx="14"/>
+    <rect x="530" y="915" width="140" height="28" rx="14"/>
+  </g>
 </svg>
