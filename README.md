@@ -6,7 +6,12 @@
 
 Use a **Hydraloop V2.0 or V2.1** with a serial number of `HA2221XXXX` or higher. Older Hydraloop versions are unsupported. Look for **S/N** on the label at the top-right corner of the device.
 
+<details>
+<summary>Show where to find the serial number</summary>
+
 <img src="docs/hydraloop-serial-label.jpeg" width="420" alt="Hydraloop identification label with the serial number marked S/N above the barcode.">
+
+</details>
 
 ### Home automation system
 
@@ -78,7 +83,12 @@ If the ECU is paired to another Matter controller, you can open a sharing window
 1. Copy the [hydraloop_matter integration folder](home_assistant/custom_components/hydraloop_matter) to `/config/custom_components/hydraloop_matter` on Home Assistant OS. Create `custom_components` if needed.
 2. Copy [hydraloop-faults.mjs](home_assistant/matter_server/hydraloop-faults.mjs) to the Matter Server app's configuration folder, `addon_configs/core_matter_server/`. Inside that app the file is `/config/hydraloop-faults.mjs`.
 
+   <details>
+   <summary>Show where to copy the plugin files</summary>
+
    ![Arrows mapping the integration folder and Matter Server model from this repository to their destinations on Home Assistant OS](home_assistant/docs/setup/copy-plugin-files.png)
+
+   </details>
 
 3. In the Matter Server app's **Configuration** tab, add the entry shown below under **Matter Server environment variables**, then select **Save**. Preserve other environment variables. If `NODE_OPTIONS` already exists, edit it to append the two flags.
 
