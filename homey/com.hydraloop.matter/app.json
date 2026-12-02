@@ -161,7 +161,11 @@
       ],
       "capabilitiesOptions": {
         "measure_content_volume": {
-          "decimals": 1
+          "decimals": 1,
+          "title": {
+            "en": "Upper tank volume",
+            "nl": "Volume T1/T2"
+          }
         }
       },
       "settings": [
@@ -232,12 +236,12 @@
     "measure_tank_level": {
       "type": "number",
       "title": {
-        "en": "Tank level",
-        "nl": "Tankniveau"
+        "en": "Upper tank level",
+        "nl": "Niveau T1/T2"
       },
       "desc": {
-        "en": "Combined fill level of all tanks",
-        "nl": "Combined vulstand van alle tanks"
+        "en": "Combined fill level of the upper T1 + T2 process tanks",
+        "nl": "Gecombineerde vulstand van de bovenste T1 + T2 proces tanks"
       },
       "units": {
         "en": "%",
@@ -255,11 +259,11 @@
       "type": "number",
       "title": {
         "en": "Lower tank level",
-        "nl": "Onderste tank niveau"
+        "nl": "Niveau T3"
       },
       "desc": {
-        "en": "Fill level of the lower tank",
-        "nl": "Vulstand van de onderste tank"
+        "en": "Fill level of the lower tank (T3)",
+        "nl": "Vulstand van de onderste tank (T3)"
       },
       "units": {
         "en": "%",
