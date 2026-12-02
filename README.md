@@ -120,9 +120,52 @@ If the ECU is paired to another Matter controller, you can open a sharing window
 
    </details>
 
+### Create the Hydraloop dashboard
+
+1. In Home Assistant, go to **Settings → Dashboards**. Select **Add dashboard → New dashboard from scratch**. Enter **Hydraloop** as the title, leave **Add to sidebar** switched on, and select **Create**.
+
+   <details>
+   <summary>Show how to create the dashboard and add it to the sidebar</summary>
+
+   ![Arrow pointing to Add dashboard in Home Assistant dashboard settings](home_assistant/docs/setup/dashboard-add.png)
+
+   ![Arrow pointing to New dashboard from scratch](home_assistant/docs/setup/dashboard-from-scratch.png)
+
+   ![Numbered arrows pointing to the Hydraloop title, Add to sidebar switch, and Create button](home_assistant/docs/setup/dashboard-name-and-sidebar.png)
+
+   </details>
+
+2. Open **Hydraloop** from the sidebar and select **Edit dashboard** (the pencil icon). Select **Add card** (the plus sign) in the new section. Switch to **By card**, search for **Hydraloop Matter**, and select the card. Select **Save** to keep the default card settings, then select **Done** to exit edit mode.
+
+   <details>
+   <summary>Show how to add and save the Hydraloop Matter card</summary>
+
+   ![Numbered arrows pointing to Hydraloop in the sidebar and the Edit dashboard pencil](home_assistant/docs/setup/dashboard-open-and-edit.png)
+
+   ![Arrow pointing to the plus sign for Add card in the new dashboard section](home_assistant/docs/setup/dashboard-add-card.png)
+
+   ![Numbered arrows pointing to the By card tab and the Hydraloop Matter card search result](home_assistant/docs/setup/dashboard-choose-card.png)
+
+   ![Arrow pointing to Save in the Hydraloop Matter card configuration](home_assistant/docs/setup/dashboard-save-card.png)
+
+   ![Arrow pointing to Done in the dashboard edit toolbar](home_assistant/docs/setup/dashboard-done.png)
+
+   </details>
+
+3. If an existing **Hydraloop** dashboard is missing from the sidebar, go to **Settings → Dashboards**. On the **Hydraloop** row, open the **Overflow menu** (⋮) and select **Edit**. Turn on **Add to sidebar**, then select **Update**. Open **Hydraloop** from the sidebar to see the tank gauges and system health.
+
+   <details>
+   <summary>Show how to restore the sidebar tab for an existing dashboard</summary>
+
+   ![Numbered arrows pointing to the Hydraloop row's Overflow menu and Edit option](home_assistant/docs/setup/dashboard-sidebar-menu.png)
+
+   ![Numbered arrows pointing to Add to sidebar and Update in the Hydraloop dashboard settings](home_assistant/docs/setup/dashboard-sidebar-setting.png)
+
+   </details>
+
 The screenshots show Home Assistant OS with Matter Server app 9.3.0.
 
-See the [Home Assistant guide](home_assistant/README.md) for dashboard setup and supported entities.
+See the [Home Assistant guide](home_assistant/README.md) for dashboard options and supported entities.
 
 ## Homey
 
