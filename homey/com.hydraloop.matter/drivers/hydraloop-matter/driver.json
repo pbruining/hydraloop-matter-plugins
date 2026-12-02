@@ -63,8 +63,24 @@
   ],
   "pair": [
     {
-      "id": "list_my_devices",
-      "template": "list_devices",
+      "id": "enter_pairing_code",
+      "template": "text",
+      "title": {
+        "en": "Enter Matter pairing code",
+        "nl": "Matter pairing code invoeren"
+      },
+      "description": {
+        "en": "Scan the QR code on your Hydraloop or enter the 11-digit Matter pairing code (e.g. 12345678901).",
+        "nl": "Scan de QR-code op je Hydraloop of voer de 11-cijferige Matter pairing code in (bijv. 12345678901)."
+      },
+      "value": "",
+      "validation": {
+        "regex": "^(\\d{11}|MatterSetupCode:.+)$",
+        "regexMessage": {
+          "en": "Enter a valid 11-digit pairing code or MatterSetupCode:// payload",
+          "nl": "Voer een geldige 11-cijferige pairing code of MatterSetupCode:// payload in"
+        }
+      },
       "navigation": {
         "next": "add_my_devices"
       }
