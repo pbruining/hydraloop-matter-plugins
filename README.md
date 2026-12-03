@@ -218,8 +218,7 @@ the same network:
 
 | Capability | Shows |
 |---|---|
-| Water alarm | Active "Water leak" fault (104) |
-| Problem alert | Any other active fault (UV lamp, transfer, …) |
+| Problem alert | Any active fault (water leak on older firmware, UV lamp, transfer, …) |
 | Upper tank volume | T1 + T2 process water in liters (calibrated per hardware profile) |
 | Upper tank level | T1 + T2 level in percent |
 | Lower tank level | T3 level in percent |

@@ -12,7 +12,6 @@
     "xlarge": "/drivers/hydraloop-matter/assets/images/xlarge.png"
   },
   "capabilities": [
-    "alarm_water",
     "alarm_problem",
     "measure_tank_volume_t1t2",
     "measure_tank_level_t1t2",

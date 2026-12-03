@@ -71,9 +71,7 @@ Homey's native Matter support at the same time as this app's own fabric.
    | Matter (path)                                                    | Homey |
    |------------------------------------------------------------------|-------|
    | node connection state                                            | device available/unavailable (online/offline) |
-   | vendor `1/0xFFF1FC04/0` fault 104 "Water leak"                   | `alarm_water` |
-   | vendor `1/0xFFF1FC04/0` any other active fault                   | `alarm_problem` |
-   | vendor `1/0x0033/0` native WaterLeakSensor (only when the fault cluster is absent) | `alarm_water` (fallback) |
+   | vendor `1/0xFFF1FC04/0` any active fault (water leak 104 included on firmware that still reports it, or the native WaterLeakSensor when the fault cluster is absent) | `alarm_problem` |
    | vendor `1/0xFFF1FC05/*` T1+T2 pressure & leveling measurements (endpoints 6/8) | `measure_tank_volume_t1t2` in liters and `measure_tank_level_t1t2` in percent (calibrated per hardware profile) |
    | vendor `1/0xFFF1FC05/*` T3 pressure & level measurements (endpoint 2) | `measure_tank_volume_t3` in liters and `measure_tank_level_t3` in percent (calibrated per hardware profile and T3 model) |
    | vendor `1/0xFFF1FC07/0` total recycled water (L)                 | `meter_water` in m3 (L / 1000) |
