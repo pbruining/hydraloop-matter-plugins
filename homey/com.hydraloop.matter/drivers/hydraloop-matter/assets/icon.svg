@@ -1,16 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960">
-  <rect width="960" height="960" fill="#000000"/>
-  <g fill="#FFFFFF">
-    <!-- Tank outline: corner radius 72, line thickness 34 -->
-    <path fill-rule="evenodd" d="M350,67 h255 a72,72 0 0 1 72,72 v722 a72,72 0 0 1 -72,72 h-255 a72,72 0 0 1 -72,-72 v-722 a72,72 0 0 1 72,-72 Z M350,101 h255 a38,38 0 0 1 38,38 v698 a38,38 0 0 1 -38,38 h-255 a38,38 0 0 1 -38,-38 v-698 a38,38 0 0 1 38,-38 Z"/>
-    <!-- 2 vertical lines at x=398 and x=552 (154px apart, correct) -->
-    <rect x="381" y="101" width="34" height="782"/>
-    <rect x="535" y="101" width="34" height="782"/>
-    <!-- Horizontal lines: STRAIGHT at y=475, 34px thick -->
-    <rect x="312" y="458" width="69" height="34"/>
-    <rect x="569" y="458" width="69" height="34"/>
-    <!-- 2 feet at the bottom (28px thick) -->
-    <rect x="290" y="915" width="140" height="28" rx="14"/>
-    <rect x="530" y="915" width="140" height="28" rx="14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960" width="960" height="960">
+  <g fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(480 480) scale(4.6) translate(-100 -103.75)">
+    <rect x="60.5" y="16" width="79" height="168" rx="9"/>
+    <path d="M88 16 L81 184 M112 16 L119 184"/>
+    <path d="M60.5 96 L84.3 104 M139.5 96 L115.7 104"/>
+    <path d="M66 191.5 H78 M122 191.5 H134"/>
   </g>
 </svg>
