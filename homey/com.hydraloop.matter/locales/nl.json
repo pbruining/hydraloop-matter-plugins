@@ -3,5 +3,17 @@
   "pair.code.label": "Matter-pairingcode",
   "pair.code.info": "Voer de 11-cijferige Matter-pairingcode of de volledige \"MatterSetupCode://...\" QR payload van de Hydraloop in.",
   "pair.connecting": "Hydraloop wordt via Matter gekoppeld... Dit kan een paar minuten duren. Zorg dat het apparaat op het netwerk bereikbaar is en, als het al is gekoppeld, dat het commissingvenster open is.",
-  "pair.failed": "Koppelen mislukt. Controleer dat de Hydraloop op hetzelfde netwerk zit en dat de pairingcode correct is. Als het apparaat al aan een andere controller is gekoppeld, open dan eerst een commissingvenster op het apparaat en probeer het opnieuw."
+  "pair.failed": "Koppelen mislukt. Controleer dat de Hydraloop op hetzelfde netwerk zit en dat de pairingcode correct is. Als het apparaat al aan een andere controller is gekoppeld, open dan eerst een commissingvenster op het apparaat en probeer het opnieuw.",
+  "fault_raised": "opgetreden",
+  "fault_cleared": "opgelost",
+  "fault_1": "UV-lampstoring",
+  "fault_2": "Overbrengen van water naar de opslagtank mislukt",
+  "fault_11": "Luchtafvoerklep mogelijk open vastgelopen, of T2 heeft een luchtlek",
+  "fault_20": "Mogelijk toiletlek",
+  "fault_26": "Reservewaterklep vastgelopen op T4",
+  "fault_27": "Reservewaterklep vastgelopen op T3",
+  "fault_36": "Luchtafvoerklep kon niet openen",
+  "fault_47": "Transferleiding raakt verstopt",
+  "fault_104": "Doorlopend lek toilet/wasmachine",
+  "fault_112": "T4-tank loopt over"
 }

@@ -1328,7 +1328,18 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   fireFaultTrigger(eventType, code, fault) {
-    const name = fault && fault.name ? fault.name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`;
+    // Localize the flow tokens with the i18n manager (the locale files
+    // carry Dutch and English fault names and event words); fall back to
+    // the English mapping when i18n is unavailable or the key is missing.
+    const i18n = this.homey.manager && this.homey.manager.i18n;
+    const translatedName = i18n && i18n.translate(`fault_${code}`);
+    const name =
+      typeof translatedName === 'string' && translatedName && translatedName !== `fault_${code}`
+        ? translatedName
+        : fault && fault.name ? fault.name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`;
+    const translatedEvent = i18n && i18n.translate(eventType === 'raised' ? 'fault_raised' : 'fault_cleared');
+    const eventTypeText =
+      typeof translatedEvent === 'string' && translatedEvent ? translatedEvent : eventType;
     const severity = fault ? this.faultSeverityInfo(fault).label : 'unknown';
 
     if (eventType === 'raised') {
@@ -1341,7 +1352,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     try {
       const store = this.extendedData;
       const promise = triggerCard.trigger(this, {
-        event_type: eventType,
+        event_type: eventTypeText,
         fault_code: code,
         fault_name: name,
         severity,

@@ -1,1 +1,14 @@
-{}
+{
+  "fault_raised": "raised",
+  "fault_cleared": "cleared",
+  "fault_1": "UV lamp fault",
+  "fault_2": "Water transfer to the storage tank failed",
+  "fault_11": "Release air valve may be stuck open, or T2 may have an air leak",
+  "fault_20": "Possible toilet leak",
+  "fault_26": "Backup water valve stuck on T4",
+  "fault_27": "Backup water valve stuck on T3",
+  "fault_36": "Release air valve failed to open",
+  "fault_47": "Transfer piping is getting clogged",
+  "fault_104": "Ongoing leaking toilet/wash machine",
+  "fault_112": "T4 tank overflowing"
+}

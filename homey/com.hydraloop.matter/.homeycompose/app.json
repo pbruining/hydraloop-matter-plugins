@@ -12,8 +12,12 @@
     "nl": "Hydraloop"
   },
   "description": {
-    "en": "Monitor and control your Hydraloop water recycling system over the network via Matter. Shows the reusable water tank level and leak alarm, with the full Hydraloop data mapping on top.",
-    "nl": "Bekijk en bedien je Hydraloop waterrecycling-systeem over het netwerk via Matter. Toont het niveau van de herbruikbare watertank en het lekalarm, met de volledige Hydraloop-datamapping er bovenop."
+    "en": "Your Hydraloop's tank levels, faults and recycled water in one clear view",
+    "nl": "Je Hydraloop: tankniveaus, storingen en gerecycled water in één oogopslag"
+  },
+  "readme": {
+    "en": "The Hydraloop recycles greywater from your showers, bath and washing machine into clean water for the toilet and washing machine. This app connects your Hydraloop to Homey over the network, so you always know what is happening inside your water recycling system: the levels of the greywater and reusable water tanks, the self-cleaning status, how much water has been recycled and whether the cloud connection is healthy.\n\nPairing takes a few minutes with the Matter pairing code from your Hydraloop. Once connected you can build Flows around faults and tank levels — for example a notification when the UV lamp needs attention, when a possible leak is detected, or when the reusable tank is almost full.",
+    "nl": "De Hydraloop hergebruikt grijswater uit douche, bad en wasmachine als schoon water voor toilet en wasmachine. Deze app verbindt je Hydraloop via het netwerk met Homey, zodat je altijd weet wat er in je waterrecyclingsysteem gebeurt: de niveau's van de grijs- en herbruikbare watertanks, de zelfreinigingsstatus, hoeveel water er al is gerecycled en of de cloudverbinding gezond is.\n\nHet koppelen duurt een paar minuten met de Matter-pairingcode van je Hydraloop. Daarna kun je Flows maken rondom storingen en tankniveaus — bijvoorbeeld een melding wanneer de UV-lamp aandacht nodig heeft, wanneer er een mogelijk lek wordt gedetecteerd of wanneer de herbruikbare tank bijna vol is."
   },
   "category": [
     "appliances"

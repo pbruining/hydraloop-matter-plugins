@@ -6,6 +6,7 @@
   "compatibility": "local",
   "class": "sensor",
   "pairing": true,
+  "icon": "/drivers/hydraloop-matter/assets/icons/hydraloop.svg",
   "images": {
     "small": "/drivers/hydraloop-matter/assets/images/small.png",
     "large": "/drivers/hydraloop-matter/assets/images/large.png",

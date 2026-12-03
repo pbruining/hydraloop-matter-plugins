@@ -13,8 +13,12 @@
     "nl": "Hydraloop"
   },
   "description": {
-    "en": "Monitor and control your Hydraloop water recycling system over the network via Matter. Shows the reusable water tank level and leak alarm, with the full Hydraloop data mapping on top.",
-    "nl": "Bekijk en bedien je Hydraloop waterrecycling-systeem over het netwerk via Matter. Toont het niveau van de herbruikbare watertank en het lekalarm, met de volledige Hydraloop-datamapping er bovenop."
+    "en": "Your Hydraloop's tank levels, faults and recycled water in one clear view",
+    "nl": "Je Hydraloop: tankniveaus, storingen en gerecycled water in één oogopslag"
+  },
+  "readme": {
+    "en": "The Hydraloop recycles greywater from your showers, bath and washing machine into clean water for the toilet and washing machine. This app connects your Hydraloop to Homey over the network, so you always know what is happening inside your water recycling system: the levels of the greywater and reusable water tanks, the self-cleaning status, how much water has been recycled and whether the cloud connection is healthy.\n\nPairing takes a few minutes with the Matter pairing code from your Hydraloop. Once connected you can build Flows around faults and tank levels — for example a notification when the UV lamp needs attention, when a possible leak is detected, or when the reusable tank is almost full.",
+    "nl": "De Hydraloop hergebruikt grijswater uit douche, bad en wasmachine als schoon water voor toilet en wasmachine. Deze app verbindt je Hydraloop via het netwerk met Homey, zodat je altijd weet wat er in je waterrecyclingsysteem gebeurt: de niveau's van de grijs- en herbruikbare watertanks, de zelfreinigingsstatus, hoeveel water er al is gerecycled en of de cloudverbinding gezond is.\n\nHet koppelen duurt een paar minuten met de Matter-pairingcode van je Hydraloop. Daarna kun je Flows maken rondom storingen en tankniveaus — bijvoorbeeld een melding wanneer de UV-lamp aandacht nodig heeft, wanneer er een mogelijk lek wordt gedetecteerd of wanneer de herbruikbare tank bijna vol is."
   },
   "category": [
     "appliances"
@@ -35,12 +39,12 @@
       {
         "id": "fault_changed",
         "title": {
-          "en": "A Hydraloop fault changed",
-          "nl": "Een Hydraloop storing is gewijzigd"
+          "en": "A fault changed",
+          "nl": "Een storing is gewijzigd"
         },
         "titleFormatted": {
-          "en": "Hydraloop fault [[fault_name]] ([[fault_code]]) was [[event_type]] with severity [[severity]] (T1: [[tank_t1_percent]]%, T2: [[tank_t2_percent]]%, T3: [[tank_t3_percent]]%, combined: [[combined_tank_level_percent]]%, recycled today: [[recycled_today_liters]]L, cloud: [[cloud_connected]])",
-          "nl": "Hydraloop storing [[fault_name]] ([[fault_code]]) is [[event_type]] met ernst [[severity]] (T1: [[tank_t1_percent]]%, T2: [[tank_t2_percent]]%, T3: [[tank_t3_percent]]%, gecombineerd: [[combined_tank_level_percent]]%, gerecycled vandaag: [[recycled_today_liters]]L, cloud: [[cloud_connected]])"
+          "en": "[[fault_name]] was [[event_type]] · code [[fault_code]] · severity [[severity]] · T1+T2 [[combined_tank_level_percent]]% · T1 [[tank_t1_percent]]% · T2 [[tank_t2_percent]]% · T3 [[tank_t3_percent]]% · recycled today [[recycled_today_liters]] L · cloud [[cloud_connected]]",
+          "nl": "[[fault_name]] is [[event_type]] · code [[fault_code]] · ernst [[severity]] · T1+T2 [[combined_tank_level_percent]]% · T1 [[tank_t1_percent]]% · T2 [[tank_t2_percent]]% · T3 [[tank_t3_percent]]% · gerecycled vandaag [[recycled_today_liters]] L · cloud [[cloud_connected]]"
         },
         "hints": {
           "en": "Triggers for every Hydraloop fault that is raised or cleared: water leak, UV lamp fault, a failed water transfer or any other reported fault. Useful for notifications when the Hydraloop has a problem.",
@@ -145,6 +149,7 @@
       "compatibility": "local",
       "class": "sensor",
       "pairing": true,
+      "icon": "/drivers/hydraloop-matter/assets/icons/hydraloop.svg",
       "images": {
         "small": "/drivers/hydraloop-matter/assets/images/small.png",
         "large": "/drivers/hydraloop-matter/assets/images/large.png",
@@ -152,12 +157,23 @@
       },
       "capabilities": [
         "alarm_problem",
+        "hydraloop_fault_code",
+        "hydraloop_fault_message",
         "measure_tank_volume_t1t2",
         "measure_tank_level_t1t2",
         "meter_water",
-        "onoff",
+        "hydraloop_cloud_logging",
         "measure_tank_level_t3",
-        "measure_tank_volume_t3"
+        "measure_tank_volume_t3",
+        "hydraloop_cloud_connected",
+        "hydraloop_recycled_today",
+        "hydraloop_recycled_week",
+        "hydraloop_recycled_month",
+        "hydraloop_draining",
+        "hydraloop_drain_cleaning_tanks",
+        "hydraloop_drain_reusable_tank",
+        "hydraloop_cleaning_status",
+        "hydraloop_bypass_mode"
       ],
       "capabilitiesOptions": {
         "measure_tank_volume_t3": {
@@ -207,6 +223,42 @@
               }
             }
           ]
+        },
+        {
+          "type": "dropdown",
+          "id": "drain_action",
+          "label": {
+            "en": "Tank drain",
+            "nl": "Tank leegmaken"
+          },
+          "hint": {
+            "en": "Opens a drain valve. The valve stays open until the tank is empty or the drain is stopped in the Hydraloop app; this setting resets itself after the command is sent.",
+            "nl": "Opent een afvoerkraan. De kraan blijft open tot de tank leeg is of de afvoer in de Hydraloop-app wordt gestopt; deze instelling reset zichzelf nadat het commando is verstuurd."
+          },
+          "value": "none",
+          "values": [
+            {
+              "id": "none",
+              "label": {
+                "en": "No action",
+                "nl": "Geen actie"
+              }
+            },
+            {
+              "id": "cleaning_tanks",
+              "label": {
+                "en": "Empty cleaning tanks (T1 + T2)",
+                "nl": "Schoonmaaktanks leegmaken (T1 + T2)"
+              }
+            },
+            {
+              "id": "reusable_tank",
+              "label": {
+                "en": "Empty reusable water tank (T3)",
+                "nl": "Herbruikbare tank leegmaken (T3)"
+              }
+            }
+          ]
         }
       ],
       "id": "hydraloop-matter",
@@ -235,6 +287,393 @@
     }
   },
   "capabilities": {
+    "hydraloop_bypass_mode": {
+      "type": "boolean",
+      "title": {
+        "en": "Bypass mode",
+        "nl": "Bypass modus"
+      },
+      "desc": {
+        "en": "Bypass the cleaning cycle (bleach / hair dye mode). Auto-expires after one hour.",
+        "nl": "Omzeil de reinigingscyclus (bleekmiddel / haarkleurmodus). Verloopt automatisch na één uur."
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle"
+    },
+    "hydraloop_cleaning_status": {
+      "type": "enum",
+      "title": {
+        "en": "Cleaning status",
+        "nl": "Schoonmaakstatus"
+      },
+      "desc": {
+        "en": "Current Hydraloop routine (self-cleaning cycle)",
+        "nl": "Huidige routine van de Hydraloop (zelfschoonmaakcyclus)"
+      },
+      "values": [
+        {
+          "id": "initializing",
+          "title": {
+            "en": "Initializing",
+            "nl": "Starten"
+          }
+        },
+        {
+          "id": "inactive",
+          "title": {
+            "en": "Inactive",
+            "nl": "Inactief"
+          }
+        },
+        {
+          "id": "standby",
+          "title": {
+            "en": "Standby",
+            "nl": "Standby"
+          }
+        },
+        {
+          "id": "incoming_water",
+          "title": {
+            "en": "Incoming water",
+            "nl": "Inkomend water"
+          }
+        },
+        {
+          "id": "skim_level_determination",
+          "title": {
+            "en": "Skim level determination",
+            "nl": "Oppervlakteschil bepalen"
+          }
+        },
+        {
+          "id": "filth_removal",
+          "title": {
+            "en": "Filth removal",
+            "nl": "Vuil verwijderen"
+          }
+        },
+        {
+          "id": "transfer_to_storage_tank",
+          "title": {
+            "en": "Transfer to storage tank",
+            "nl": "Overbrengen naar opslagtank"
+          }
+        },
+        {
+          "id": "storage_tank_self_cleaning",
+          "title": {
+            "en": "Storage tank self-cleaning",
+            "nl": "Opslagtank reinigen"
+          }
+        },
+        {
+          "id": "multiple_zones",
+          "title": {
+            "en": "Multiple zones active",
+            "nl": "Meerdere zones actief"
+          }
+        },
+        {
+          "id": "unavailable",
+          "title": {
+            "en": "Unavailable",
+            "nl": "Niet beschikbaar"
+          }
+        },
+        {
+          "id": "unknown",
+          "title": {
+            "en": "Unknown",
+            "nl": "Onbekend"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false
+    },
+    "hydraloop_cloud_connected": {
+      "type": "boolean",
+      "title": {
+        "en": "Cloud connected",
+        "nl": "Cloud verbonden"
+      },
+      "desc": {
+        "en": "Whether the Hydraloop is connected to the Hydraloop cloud (HDM)",
+        "nl": "Of de Hydraloop verbonden is met de Hydraloop cloud (HDM)"
+      },
+      "getable": true,
+      "setable": false,
+      "icon": "/assets/icons/cloud.svg"
+    },
+    "hydraloop_cloud_logging": {
+      "type": "boolean",
+      "title": {
+        "en": "Cloud logging",
+        "nl": "Cloud logging"
+      },
+      "desc": {
+        "en": "Send usage and status data to the Hydraloop cloud (HDM)",
+        "nl": "Verstuur gebruik- en statusgegevens naar de Hydraloop cloud (HDM)"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "icon": "/assets/icons/cloud.svg"
+    },
+    "hydraloop_drain_cleaning_tanks": {
+      "type": "boolean",
+      "title": {
+        "en": "Empty cleaning tanks",
+        "nl": "Leeg reinigingstanks"
+      },
+      "desc": {
+        "en": "Open the cleaning tank drain valve and empty the cleaning tanks (T1+T2)",
+        "nl": "Open de afvoerkraan van de reinigingstanks en maak ze leeg (T1+T2)"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "icon": "/assets/icons/faucet.svg"
+    },
+    "hydraloop_drain_reusable_tank": {
+      "type": "boolean",
+      "title": {
+        "en": "Empty reusable tank",
+        "nl": "Leeg herbruikbare tank"
+      },
+      "desc": {
+        "en": "Open the reusable tank drain valve and empty the reusable water tank (T3)",
+        "nl": "Open de afvoerkraan van de herbruikbare tank en maak de tank leeg (T3)"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "icon": "/assets/icons/faucet.svg"
+    },
+    "hydraloop_drain_tanks": {
+      "type": "boolean",
+      "title": {
+        "en": "Empty tanks",
+        "nl": "Leeg tanks"
+      },
+      "desc": {
+        "en": "Open both drain valves and empty the tanks (one-shot action)",
+        "nl": "Open beide afvoerkranen en maak de tanks leeg (eenmalige actie)"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "icon": "/assets/icons/faucet.svg"
+    },
+    "hydraloop_draining": {
+      "type": "boolean",
+      "title": {
+        "en": "Emptying tanks",
+        "nl": "Tanks leegmaken"
+      },
+      "desc": {
+        "en": "A tank drain valve is currently open",
+        "nl": "Een afvoerkraan van een tank staat momenteel open"
+      },
+      "getable": true,
+      "setable": false,
+      "icon": "/assets/icons/faucet.svg"
+    },
+    "hydraloop_fault_code": {
+      "type": "number",
+      "icon": "/assets/icons/warning.svg",
+      "title": {
+        "en": "Fault code",
+        "nl": "Storingscode"
+      },
+      "desc": {
+        "en": "Code of the active Hydraloop fault (0 = no active fault)",
+        "nl": "Code van de actieve Hydraloop-storing (0 = geen actieve storing)"
+      },
+      "min": 0,
+      "max": 10000,
+      "step": 1,
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "hydraloop_fault_message": {
+      "type": "enum",
+      "title": {
+        "en": "Fault message",
+        "nl": "Storingsmelding"
+      },
+      "desc": {
+        "en": "Readable description of the active Hydraloop fault (string mapping from the Home Assistant integration)",
+        "nl": "Leesbare omschrijving van de actieve Hydraloop-storing"
+      },
+      "values": [
+        {
+          "id": "no_fault",
+          "title": {
+            "en": "No active fault",
+            "nl": "Geen actieve storing"
+          }
+        },
+        {
+          "id": "fault_1",
+          "title": {
+            "en": "UV lamp fault",
+            "nl": "UV-lampstoring"
+          }
+        },
+        {
+          "id": "fault_2",
+          "title": {
+            "en": "Water transfer to the storage tank failed",
+            "nl": "Overbrengen van water naar de opslagtank mislukt"
+          }
+        },
+        {
+          "id": "fault_11",
+          "title": {
+            "en": "Release air valve may be stuck open, or T2 may have an air leak",
+            "nl": "Luchtafvoerklep mogelijk open vastgelopen, of T2 heeft een luchtlek"
+          }
+        },
+        {
+          "id": "fault_20",
+          "title": {
+            "en": "Possible toilet leak",
+            "nl": "Mogelijk toiletlek"
+          }
+        },
+        {
+          "id": "fault_26",
+          "title": {
+            "en": "Backup water valve stuck on T4",
+            "nl": "Reservewaterklep vastgelopen op T4"
+          }
+        },
+        {
+          "id": "fault_27",
+          "title": {
+            "en": "Backup water valve stuck on T3",
+            "nl": "Reservewaterklep vastgelopen op T3"
+          }
+        },
+        {
+          "id": "fault_36",
+          "title": {
+            "en": "Release air valve failed to open",
+            "nl": "Luchtafvoerklep kon niet openen"
+          }
+        },
+        {
+          "id": "fault_47",
+          "title": {
+            "en": "Transfer piping is getting clogged",
+            "nl": "Transferleiding raakt verstopt"
+          }
+        },
+        {
+          "id": "fault_104",
+          "title": {
+            "en": "Ongoing leaking toilet/wash machine",
+            "nl": "Doorlopend lek toilet/wasmachine"
+          }
+        },
+        {
+          "id": "fault_112",
+          "title": {
+            "en": "T4 tank overflowing",
+            "nl": "T4-tank loopt over"
+          }
+        },
+        {
+          "id": "unknown_fault",
+          "title": {
+            "en": "Unknown fault",
+            "nl": "Onbekende storing"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false
+    },
+    "hydraloop_recycled_month": {
+      "type": "number",
+      "icon": "/assets/icons/aquarium.svg",
+      "title": {
+        "en": "30 days recycled",
+        "nl": "30 dagen recycled"
+      },
+      "desc": {
+        "en": "Recycled water in the last 30 days",
+        "nl": "Recycled water in de laatste 30 dagen"
+      },
+      "units": {
+        "en": "L",
+        "nl": "L"
+      },
+      "min": 0,
+      "max": 100000,
+      "step": 0.1,
+      "decimals": 1,
+      "insights": true,
+      "chartType": "spline",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "hydraloop_recycled_today": {
+      "type": "number",
+      "icon": "/assets/icons/aquarium.svg",
+      "title": {
+        "en": "24h recycled",
+        "nl": "24h recycled"
+      },
+      "desc": {
+        "en": "Recycled water in the last 24 hours",
+        "nl": "Recycled water in de laatste 24 uur"
+      },
+      "units": {
+        "en": "L",
+        "nl": "L"
+      },
+      "min": 0,
+      "max": 100000,
+      "step": 0.1,
+      "decimals": 1,
+      "insights": true,
+      "chartType": "spline",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "hydraloop_recycled_week": {
+      "type": "number",
+      "icon": "/assets/icons/aquarium.svg",
+      "title": {
+        "en": "7 days recycled",
+        "nl": "7 dagen recycled"
+      },
+      "desc": {
+        "en": "Recycled water in the last 7 days",
+        "nl": "Recycled water in de laatste 7 dagen"
+      },
+      "units": {
+        "en": "L",
+        "nl": "L"
+      },
+      "min": 0,
+      "max": 100000,
+      "step": 0.1,
+      "decimals": 1,
+      "insights": true,
+      "chartType": "spline",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
     "measure_tank_level_t1t2": {
       "type": "number",
       "icon": "/assets/icons/tank-t1t2.svg",
