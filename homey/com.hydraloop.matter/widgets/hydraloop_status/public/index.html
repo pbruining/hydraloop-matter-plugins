@@ -129,6 +129,7 @@
     display: flex; align-items: baseline; gap: 4px;
   }
   .metric .m-unit { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .metric .m-value.sys { font-size: 13px; font-weight: 500; }
   .metric.wide { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; }
   .metric .status-pill {
     font-size: 12px; font-weight: 600;
@@ -186,6 +187,27 @@ function onHomeyReady(Homey) {
     const d = document.createElement('span');
     d.textContent = s == null ? '' : String(s);
     return d.innerHTML;
+  }
+
+  function fmtRelative(epochSeconds) {
+    if (epochSeconds === null || epochSeconds === undefined) return 'Never';
+    const diff = Math.floor(Date.now() / 1000) - epochSeconds;
+    if (diff < 0) return 'Unknown';
+    const minutes = Math.floor(diff / 60);
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return minutes + ' min ago';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + (hours === 1 ? ' hour ago' : ' hours ago');
+    const days = Math.floor(hours / 24);
+    return days + (days === 1 ? ' day ago' : ' days ago');
+  }
+
+  function diagLine(diag) {
+    if (!diag) return '–';
+    const phases = ['Not attempted', 'Connecting', 'Connected', 'Failed', 'Cancelled'];
+    const phase = diag[6] !== undefined && phases[diag[6]] !== undefined ? phases[diag[6]] : 'Unknown';
+    const ram = diag[7] !== undefined ? ' · ' + Math.round(diag[7] / 1024) + ' KB free RAM' : '';
+    return phase + ram;
   }
 
   function tankBar(label, value, combined) {
@@ -287,6 +309,19 @@ function onHomeyReady(Homey) {
         '<div class="metrics">' +
           '<div class="metric wide"><span class="m-label">Cleaning</span>' + cleaningPill + '</div>' +
         '</div>' +
+
+        '<div><div class="section-label">System</div><div class="metrics">' +
+          '<div class="metric"><span class="m-label">Last self-cleaning</span>' +
+            '<span class="m-value sys">' + fmtRelative(d.last_self_cleaning) + '</span></div>' +
+          '<div class="metric"><span class="m-label">Cloud logging</span>' +
+            '<span class="m-value sys">' + (d.cloud_logging === true ? 'On' : d.cloud_logging === false ? 'Off' : '–') + '</span></div>' +
+          '<div class="metric"><span class="m-label">Bypass mode</span>' +
+            '<span class="m-value sys">' + (d.bypass_mode === true ? 'On' : d.bypass_mode === false ? 'Off' : '–') + '</span></div>' +
+          '<div class="metric"><span class="m-label">Emptying tanks</span>' +
+            '<span class="m-value sys">' + (d.draining === true ? 'Yes' : d.draining === false ? 'No' : '–') + '</span></div>' +
+          '<div class="metric wide"><span class="m-label">Connection</span>' +
+            '<span class="m-value sys">' + diagLine(d.diagnostics) + '</span></div>' +
+        '</div></div>' +
 
         faultsHtml;
 

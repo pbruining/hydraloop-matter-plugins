@@ -30,10 +30,10 @@ const ENDPOINTS = {
 };
 
 const CLUSTERS = {
-  basicInformation: 0x001a, // 26
+  basicInformation: 0x0028, // 40 (ProductName attribute 3 = "Hydraloop")
   onOff: 0x0006, // 6
-  waterLeakSensor: 0x0033, // 51
   waterTankLevelMonitoring: 0x0079, // 121
+  valveConfigurationAndControl: 0x0081, // 129 (standard drain valves)
   hydraloopDiagnostics: 0xfff1fc01, // HDM/cloud connection diagnostics
   hydraloopCleaning: 0xfff1fc02, // cleaning status
   hydraloopProcessTanks: 0xfff1fc05, // T1/T2 pressure + leveling measurements
@@ -46,9 +46,10 @@ const ONOFF_ATTRIBUTES = {
   state: 0,
 };
 
-/** Attributes of the WaterLeakSensor cluster (endpoint 1). */
-const LEAK_ATTRIBUTES = {
-  leak: 0, // 0 = ok, 1 = leak, 2 = leak suspected
+/** Attributes of the ValveConfigurationAndControl cluster (drain valves,
+ * endpoints 7+8 on H300 and 9+10 on H600). */
+const VALVE_ATTRIBUTES = {
+  currentState: 4, // 0 closed, 1 open, 2 transitioning
 };
 
 /** Attributes of the WaterTankLevelMonitoring cluster (endpoints 2,5,6,7,8). */
@@ -104,6 +105,7 @@ const RECYCLED_WATER_ATTRIBUTES = {
 /** Attributes of vendor cluster 0xFFF1FC02 (endpoint 1). */
 const CLEANING_ATTRIBUTES = {
   status: 0, // cleaning status string
+  lastSelfCleaning: 1, // epoch seconds of the last self-cleaning run
 };
 
 /** Attributes of vendor cluster 0xFFF1FC04 (endpoint 1). */
@@ -142,7 +144,7 @@ module.exports = {
   ENDPOINTS,
   CLUSTERS,
   ONOFF_ATTRIBUTES,
-  LEAK_ATTRIBUTES,
+  VALVE_ATTRIBUTES,
   TANK_ATTRIBUTES,
   DIAGNOSTIC_ATTRIBUTES,
   PROCESS_TANK_ATTRIBUTES,

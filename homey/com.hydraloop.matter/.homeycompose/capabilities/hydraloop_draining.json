@@ -1,0 +1,13 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Emptying tanks",
+    "nl": "Tanks leegmaken"
+  },
+  "desc": {
+    "en": "A tank drain valve is currently open",
+    "nl": "Een afvoerkraan van een tank staat momenteel open"
+  },
+  "getable": true,
+  "setable": false
+}

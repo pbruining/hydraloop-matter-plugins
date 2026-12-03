@@ -1,0 +1,25 @@
+{
+  "type": "number",
+  "icon": "/assets/icons/aquarium.svg",
+  "title": {
+    "en": "Recycled today",
+    "nl": "Vandaag herbruikt"
+  },
+  "desc": {
+    "en": "Recycled water today (reset at midnight)",
+    "nl": "Herbruikt water vandaag (reset om middernacht)"
+  },
+  "units": {
+    "en": "L",
+    "nl": "L"
+  },
+  "min": 0,
+  "max": 1000,
+  "step": 0.1,
+  "decimals": 1,
+  "insights": false,
+  "chartType": "spline",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

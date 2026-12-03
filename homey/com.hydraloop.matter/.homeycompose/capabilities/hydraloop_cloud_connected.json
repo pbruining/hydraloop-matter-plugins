@@ -1,0 +1,13 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Cloud connected",
+    "nl": "Cloud verbonden"
+  },
+  "desc": {
+    "en": "Whether the Hydraloop is connected to the Hydraloop cloud (HDM)",
+    "nl": "Of de Hydraloop verbonden is met de Hydraloop cloud (HDM)"
+  },
+  "getable": true,
+  "setable": false
+}

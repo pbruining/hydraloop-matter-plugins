@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Bypass mode",
+    "nl": "Bypass modus"
+  },
+  "desc": {
+    "en": "Bypass the cleaning cycle (bleach / hair dye mode). Auto-expires after one hour.",
+    "nl": "Omzeil de reinigingscyclus (bleekmiddel / haarkleurmodus). Verloopt automatisch na één uur."
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "uiQuickAction": true
+}

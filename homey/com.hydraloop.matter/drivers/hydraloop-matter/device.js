@@ -1,13 +1,13 @@
 'use strict';
 
 const Homey = require('homey');
-const { OnOffCluster } = require('@project-chip/matter.js/cluster');
+const { OnOffCluster, ValveConfigurationAndControlCluster } = require('@project-chip/matter.js/cluster');
 
 const {
   ENDPOINTS,
   CLUSTERS,
   ONOFF_ATTRIBUTES,
-  LEAK_ATTRIBUTES,
+  VALVE_ATTRIBUTES,
   TANK_ATTRIBUTES,
   DIAGNOSTIC_ATTRIBUTES,
   PROCESS_TANK_ATTRIBUTES,
@@ -26,6 +26,14 @@ const { tankReadings, PROFILES, t3Volume, t3ProfileKey } = require('../../lib/ta
 // Matter subscription pushes attribute reports in real time; the poll is a
 // safety net (and the initial full state read).
 const POLL_INTERVAL_MS = 30 * 1000;
+
+// Drain valves are standard ValveConfigurationAndControl endpoints appended
+// by the firmware after the tank endpoints: H300 -> 7 + 8, H600 -> 9 + 10.
+// The bypass-mode OnOff endpoint (firmware 9.25.15+) is 9 on H300 and 11 on
+// H600. Older firmware exposes neither; those paths produce per-path error
+// reports, which are ignored.
+const VALVE_ENDPOINT_CANDIDATES = [7, 8, 9, 10];
+const BYPASS_ENDPOINT_CANDIDATES = [9, 11];
 
 // Matter.js PairedNode states (see @project-chip/matter.js PairedNode).
 const NODE_STATE = {
@@ -81,27 +89,31 @@ function pollPaths() {
     }
   }
 
-  // Recycled water counters (total + period counters).
-  for (const attributeId of [
-    RECYCLED_WATER_ATTRIBUTES.total,
-    RECYCLED_WATER_ATTRIBUTES.today,
-    RECYCLED_WATER_ATTRIBUTES.week,
-    RECYCLED_WATER_ATTRIBUTES.month,
-  ]) {
-    paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopRecycledWater, attributeId });
-  }
+  // Recycled water counter. The ECU exposes the running total only; the
+  // today/week/month counters are derived from per-day baselines of that
+  // total (see recycledPeriods).
+  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopRecycledWater, attributeId: RECYCLED_WATER_ATTRIBUTES.total });
 
   // HDM/cloud connection diagnostics (attribute 0..15).
   for (let attributeId = 0; attributeId <= DIAGNOSTIC_ATTRIBUTES.cloudLoggingEndpointRam; attributeId += 1) {
     paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopDiagnostics, attributeId });
   }
 
-  // Active faults, cleaning status, native leak sensor, cloud logging state,
-  // and the root endpoint vendor name (identification).
+  // Active faults, cleaning status, cloud logging state, and the root
+  // endpoint vendor name (identification).
   paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopFaults, attributeId: FAULT_ATTRIBUTES.activeFaults });
   paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopCleaning, attributeId: CLEANING_ATTRIBUTES.status });
-  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.waterLeakSensor, attributeId: LEAK_ATTRIBUTES.leak });
+  paths.push({ endpointId: ENDPOINTS.server, clusterId: CLUSTERS.hydraloopCleaning, attributeId: CLEANING_ATTRIBUTES.lastSelfCleaning });
   paths.push({ endpointId: ENDPOINTS.cloudLogging, clusterId: CLUSTERS.onOff, attributeId: ONOFF_ATTRIBUTES.state });
+
+  // Drain valve states (H300 endpoints 7+8, H600 endpoints 9+10) and the
+  // bypass-mode OnOff state (H300 endpoint 9, H600 endpoint 11).
+  for (const endpointId of VALVE_ENDPOINT_CANDIDATES) {
+    paths.push({ endpointId, clusterId: CLUSTERS.valveConfigurationAndControl, attributeId: VALVE_ATTRIBUTES.currentState });
+  }
+  for (const endpointId of BYPASS_ENDPOINT_CANDIDATES) {
+    paths.push({ endpointId, clusterId: CLUSTERS.onOff, attributeId: ONOFF_ATTRIBUTES.state });
+  }
   paths.push({ endpointId: ENDPOINTS.root, clusterId: CLUSTERS.basicInformation, attributeId: 3 });
 
   return paths;
@@ -125,6 +137,20 @@ function pollPaths() {
  *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
  *                           attribute 0, liters / 1000)
  *   onoff                 - the "cloud logging" switch (endpoint 3 OnOff)
+ *   hydraloop_cleaning_status - the self-cleaning routine (vendor cluster
+ *                           0xFFF1FC02 attribute 0, enum-mapped)
+ *   hydraloop_cloud_connected - HDM/cloud connection state (diagnostics
+ *                           0xFFF1FC01 attribute 1)
+ *   hydraloop_recycled_today/_week/_month - period counters (0xFFF1FC07
+ *                           attributes 1-3, liters)
+ *   hydraloop_draining      - a drain valve is open (ValveConfigurationAndControl
+ *                           currentState 1/2 on a drain endpoint)
+ *   hydraloop_bypass_mode   - the "Bypass mode" OnOff endpoint (firmware
+ *                           9.25.15+; added/removed at runtime)
+ *
+ * Device setting:
+ *   drain_action          - one-shot "empty tank" command (drain valve open,
+ *                           verified by valve state)
  *
  * Flow trigger:
  *   fault_changed         - fired when the active fault set changes
@@ -143,6 +169,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
 
     await this.migrateInsightsCapabilities();
     await this.removeAlarmWaterCapability();
+    await this.migrateInfoPointCapabilities();
 
     this.registerCapabilityListener('onoff', async (value) => {
       try {
@@ -152,6 +179,20 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         this.error(`Could not change the cloud logging switch: ${error.message}`);
         try {
           await this.setCapabilityValue('onoff', !value);
+        } catch {
+          // keep the reported state as the last known truth
+        }
+      }
+    });
+
+    this.registerCapabilityListener('hydraloop_bypass_mode', async (value) => {
+      try {
+        this.log(`Bypass mode switch: ${value ? 'on' : 'off'} (user request)`);
+        await this.setBypass(!!value);
+      } catch (error) {
+        this.error(`Could not change the bypass mode: ${error.message}`);
+        try {
+          await this.setCapabilityValue('hydraloop_bypass_mode', !value);
         } catch {
           // keep the reported state as the last known truth
         }
@@ -214,6 +255,36 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
   }
 
+  /**
+   * One-time migration: add the capabilities introduced by the "all info
+   * points" update (cleaning status, cloud connected, recycled period
+   * counters, draining) to already paired devices, whose capability list
+   * is frozen from the pairing-time manifest. The bypass capability is
+   * handled dynamically by syncBypassCapability.
+   */
+  async migrateInfoPointCapabilities() {
+    const INFO_POINT_CAPABILITIES = [
+      'hydraloop_cleaning_status',
+      'hydraloop_cloud_connected',
+      'hydraloop_recycled_today',
+      'hydraloop_recycled_week',
+      'hydraloop_recycled_month',
+      'hydraloop_draining',
+    ];
+    try {
+      if (this.getStoreValue('infoPointsMigrated')) return;
+      for (const capabilityId of INFO_POINT_CAPABILITIES) {
+        if (!this.hasCapability(capabilityId)) {
+          await this.addCapability(capabilityId);
+          this.log(`Info points migration: added ${capabilityId}`);
+        }
+      }
+      await this.setStoreValue('infoPointsMigrated', true);
+    } catch (error) {
+      this.error(`Info points migration failed (will retry on next app start): ${error.message}`);
+    }
+  }
+
   async onAdded() {
     this.log(`Hydraloop device added (node ${this.nodeId})`);
     // A freshly paired device already has the current capability set from
@@ -226,6 +297,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       if (!this.getStoreValue('alarmWaterRemoved')) {
         await this.setStoreValue('alarmWaterRemoved', true);
       }
+      if (!this.getStoreValue('infoPointsMigrated')) {
+        await this.setStoreValue('infoPointsMigrated', true);
+      }
     } catch {
       // non-fatal: the migrations in onInit are harmless no-ops here
     }
@@ -236,6 +310,15 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     if (settings.tank_profile !== undefined) {
       this.log(`Tank calibration profile changed to ${settings.tank_profile}`);
       this.applyAll();
+    }
+    if (settings.drain_action !== undefined && settings.drain_action !== 'none') {
+      this.log(`Drain action requested: ${settings.drain_action}`);
+      // Reset the dropdown so the same action can be re-triggered and the
+      // UI does not suggest the action is still pending.
+      this.setSettingValue('drain_action', 'none');
+      this.runDrain(settings.drain_action).catch((error) => {
+        this.error(`Drain action failed: ${error.message}`);
+      });
     }
   }
 
@@ -314,10 +397,46 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // Full state sync after (re)connect: attribute subscriptions only
       // report *changes* after the initial read.
       this.pollOnce();
+      this.discoverClusters();
     } else if (state === NODE_STATE.Reconnecting) {
       this.setAvailableSafe(false, 'Reconnecting to the Hydraloop...');
     } else {
       this.setAvailableSafe(false, 'Hydraloop is unreachable');
+    }
+  }
+
+  /**
+   * Diagnostic: read the supported-cluster list (attribute 29/1, the same
+   * list the Home Assistant integration uses for feature detection) on
+   * endpoints 0-15 and log it. Re-logs only when the list changes, so
+   * reboots and firmware updates stay quiet until something differs.
+   */
+  async discoverClusters() {
+    const node = this.matterNode;
+    if (!node || node.state !== NODE_STATE.Connected) return;
+    try {
+      const client = await node.getInteractionClient();
+      const reports = await client.getMultipleAttributes({
+        attributes: Array.from({ length: 16 }, (_, endpointId) => ({
+          endpointId,
+          clusterId: 29, // supported cluster list (decimal)
+          attributeId: 1,
+        })),
+      });
+      const supported = {};
+      for (const report of reports) {
+        if (!report || !report.path || report.error !== undefined || !Array.isArray(report.value)) continue;
+        supported[report.path.endpointId] = report.value.map((id) =>
+          id > 0xffff ? '0x' + id.toString(16).toUpperCase() : id,
+        );
+      }
+      const json = JSON.stringify(supported);
+      if (json !== this._discoveredClusters) {
+        this._discoveredClusters = json;
+        this.log(`Supported clusters per endpoint: ${json}`);
+      }
+    } catch (error) {
+      this.log(`Cluster discovery failed: ${error.message}`);
     }
   }
 
@@ -450,12 +569,10 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const currentCodes = new Set(faults ? faults.map((fault) => fault.code) : []);
 
       // Any active fault is a "problem" now that the dedicated water alarm
-      // is gone: the ECU stopped reporting water leaks, but on older firmware
-      // (vendor fault cluster absent) the native leak sensor still counts.
-      const leakAttribute = data[key(ENDPOINTS.server, CLUSTERS.waterLeakSensor, LEAK_ATTRIBUTES.leak)];
-      const problemActive = faults
-        ? currentCodes.size > 0
-        : typeof leakAttribute === 'number' && leakAttribute !== 0;
+      // is gone. The vendor fault cluster is present on all supported
+      // firmware (leaks report as fault codes 20/104); without it the
+      // capability value is left untouched.
+      const problemActive = faults ? currentCodes.size > 0 : null;
 
       // --- Process tank volume (T1 + T2) + combined level (% + H600 B-side) ----
       let volume = null;
@@ -497,8 +614,44 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const cloudState = data[key(ENDPOINTS.cloudLogging, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
       const cloudOn = typeof cloudState === 'boolean' ? cloudState : null;
 
+      // --- Cleaning status (enum-mapped) ---------------------------------
+      const cleaningStatus = data[key(ENDPOINTS.server, CLUSTERS.hydraloopCleaning, CLEANING_ATTRIBUTES.status)];
+      const cleaningValue = this.mapCleaningStatus(cleaningStatus);
+
+      // --- Recycled water period counters (liters) -------------------------
+      // The ECU exposes only the running total; today/week/month are deltas
+      // from per-day baselines of that total, kept in the device store
+      // (the same idea as the HA dashboard's recycled-water history).
+      const recycledPeriods = this.recycledPeriods(totalLiters);
+      this.updateRecycledSnapshot(totalLiters);
+      const recycledToday = recycledPeriods.today;
+      const recycledWeek = recycledPeriods.week;
+      const recycledMonth = recycledPeriods.month;
+
+      // --- HDM/cloud connection state ---------------------------------------
+      const cloudConnected = data[key(ENDPOINTS.server, CLUSTERS.hydraloopDiagnostics, DIAGNOSTIC_ATTRIBUTES.cloudConnected)];
+
+      // --- Drain valves + bypass endpoint detection --------------------------
+      const valveStates = {};
+      for (const endpointId of VALVE_ENDPOINT_CANDIDATES) {
+        const state = data[key(endpointId, CLUSTERS.valveConfigurationAndControl, VALVE_ATTRIBUTES.currentState)];
+        if (typeof state === 'number') valveStates[endpointId] = state;
+      }
+      const draining = Object.values(valveStates).some((state) => state === 1 || state === 2);
+      let bypassEndpoint = null;
+      for (const endpointId of BYPASS_ENDPOINT_CANDIDATES) {
+        const state = data[key(endpointId, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+        if (typeof state === 'boolean') {
+          bypassEndpoint = endpointId;
+          this.bypassEverSeen = true;
+          break;
+        }
+      }
+
       // --- Apply --------------------------------------------------------
-      this.setCapabilitySafe('alarm_problem', problemActive);
+      if (problemActive !== null) {
+        this.setCapabilitySafe('alarm_problem', problemActive);
+      }
       if (volume !== undefined && volume !== null) {
                 this.setCapabilitySafe('measure_tank_volume_t1t2', volume);
       }
@@ -508,6 +661,29 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       if (cloudOn !== null) {
         this.setCapabilitySafe('onoff', cloudOn);
       }
+      if (cleaningValue) {
+        this.setCapabilitySafe('hydraloop_cleaning_status', cleaningValue);
+      }
+      if (recycledToday !== null) {
+        this.setCapabilitySafe('hydraloop_recycled_today', recycledToday);
+      }
+      if (recycledWeek !== null) {
+        this.setCapabilitySafe('hydraloop_recycled_week', recycledWeek);
+      }
+      if (recycledMonth !== null) {
+        this.setCapabilitySafe('hydraloop_recycled_month', recycledMonth);
+      }
+      if (typeof cloudConnected === 'boolean') {
+        this.setCapabilitySafe('hydraloop_cloud_connected', cloudConnected);
+      }
+      this.setCapabilitySafe('hydraloop_draining', draining);
+      if (bypassEndpoint !== null) {
+        const bypassState = data[key(bypassEndpoint, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+        if (typeof bypassState === 'boolean') {
+          this.setCapabilitySafe('hydraloop_bypass_mode', bypassState);
+        }
+      }
+      this.syncBypassCapability(bypassEndpoint);
 
       // --- Extended device data (stored for flow cards & getDeviceData) ---
       this.storeExtendedData(data, faults, currentCodes, totalLiters, cloudState);
@@ -601,6 +777,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     // --- Cleaning status --------------------------------------------------
     const cleaning = data[key(ENDPOINTS.server, CLUSTERS.hydraloopCleaning, CLEANING_ATTRIBUTES.status)];
     store['cleaning_status'] = typeof cleaning === 'string' ? cleaning : null;
+    if (cleaning !== this._lastCleanedStatus) {
+      this._lastCleanedStatus = cleaning;
+      this.log(`Cleaning status: ${JSON.stringify(cleaning)}`);
+    }
+    const lastSelfCleaning = data[key(ENDPOINTS.server, CLUSTERS.hydraloopCleaning, CLEANING_ATTRIBUTES.lastSelfCleaning)];
+    store['last_self_cleaning'] = typeof lastSelfCleaning === 'number' && lastSelfCleaning > 0 ? lastSelfCleaning : null;
+    if (lastSelfCleaning !== this._lastSelfCleaningLogged) {
+      this._lastSelfCleaningLogged = lastSelfCleaning;
+      this.log(`Last self-cleaning (epoch seconds): ${JSON.stringify(lastSelfCleaning)}`);
+    }
 
     // --- Recycled water breakdown (liters) ---------------------------------
     store['recycled_total_liters'] = typeof totalLiters === 'number' && totalLiters >= 0 ? totalLiters : null;
@@ -621,6 +807,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     // --- Cloud connected ----------------------------------------------------
     const cloudConnected = data[key(ENDPOINTS.server, CLUSTERS.hydraloopDiagnostics, DIAGNOSTIC_ATTRIBUTES.cloudConnected)];
     store['cloud_connected'] = typeof cloudConnected === 'boolean' ? cloudConnected : null;
+    store['cloud_logging'] = typeof cloudState === 'boolean' ? cloudState : null;
 
     // --- Connection diagnostics ---------------------------------------------
     const diag = {};
@@ -629,6 +816,24 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       if (val !== undefined) diag[attr] = val;
     }
     store['diagnostics'] = Object.keys(diag).length > 0 ? diag : null;
+
+    // --- Drain valves + bypass mode ------------------------------------------
+    const valve = {};
+    for (const endpointId of VALVE_ENDPOINT_CANDIDATES) {
+      const state = data[key(endpointId, CLUSTERS.valveConfigurationAndControl, VALVE_ATTRIBUTES.currentState)];
+      if (typeof state === 'number') valve[endpointId] = state;
+    }
+    store['valve_states'] = Object.keys(valve).length > 0 ? valve : null;
+    store['draining'] = Object.values(valve).some((state) => state === 1 || state === 2);
+    let bypassState = null;
+    for (const endpointId of BYPASS_ENDPOINT_CANDIDATES) {
+      const state = data[key(endpointId, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+      if (typeof state === 'boolean') {
+        bypassState = state;
+        break;
+      }
+    }
+    store['bypass_mode'] = bypassState;
 
     // --- Share with the app context (for the dashboard widget) -------------
     if (this.homey && this.homey.app) {
@@ -645,6 +850,277 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   _readNonNegNum(data, endpoint, cluster, attribute) {
     const value = data[key(endpoint, cluster, attribute)];
     return typeof value === 'number' && value >= 0 ? value : null;
+  }
+
+  /** Local calendar day key (YYYY-MM-DD) offset from today by N days. */
+  _recycledDayKey(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() - offsetDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /**
+   * Derive the recycled water period counters (today, last 7 days, last 30
+   * days) from the ECU's running total. The baseline of each day is the
+   * first total observed on that day (see updateRecycledSnapshot); a period
+   * counter is the current total minus the baseline of its first day.
+   * Counters whose baseline is missing (e.g. app was offline that day) or
+   * whose baseline exceeds the current total (total was reset) are null.
+   *
+   * @param {number|null} totalLiters the current running total in liters
+   * @returns {{ today: number|null, week: number|null, month: number|null }}
+   */
+  recycledPeriods(totalLiters) {
+    const result = { today: null, week: null, month: null };
+    if (typeof totalLiters !== 'number' || totalLiters < 0) return result;
+    try {
+      const snapshots = this.getStoreValue('recycledSnapshots');
+      if (!snapshots || typeof snapshots !== 'object') return result;
+      const todayKey = this._recycledDayKey(0);
+      const todayBase = snapshots[todayKey];
+      if (typeof todayBase === 'number' && totalLiters >= todayBase) {
+        result.today = totalLiters - todayBase;
+      }
+      const baseline = (offsetDays) => {
+        const value = snapshots[this._recycledDayKey(offsetDays)];
+        return typeof value === 'number' ? value : null;
+      };
+      const weekBase = baseline(6);
+      if (weekBase !== null && totalLiters >= weekBase) result.week = totalLiters - weekBase;
+      const monthBase = baseline(29);
+      if (monthBase !== null && totalLiters >= monthBase) result.month = totalLiters - monthBase;
+    } catch (error) {
+      this.log(`Recycled water periods: ${error.message}`);
+    }
+    return result;
+  }
+
+  /**
+   * Snapshot the first total observed today so recycledPeriods has a
+   * per-day baseline. Fire-and-forget; prunes baselines older than 35 days.
+   */
+  updateRecycledSnapshot(totalLiters) {
+    if (typeof totalLiters !== 'number' || totalLiters < 0) return;
+    const todayKey = this._recycledDayKey(0);
+    const snapshots = this.getStoreValue('recycledSnapshots');
+    if (snapshots && typeof snapshots === 'object' && snapshots[todayKey] !== undefined) return;
+    const updated = snapshots && typeof snapshots === 'object' ? Object.assign({}, snapshots) : {};
+    updated[todayKey] = totalLiters;
+    const pruneKey = this._recycledDayKey(35);
+    for (const dayKey of Object.keys(updated)) {
+      if (dayKey < pruneKey) delete updated[dayKey];
+    }
+    this.setStoreValue('recycledSnapshots', updated).catch((error) => {
+      this.log(`Could not store the recycled water snapshot: ${error.message}`);
+    });
+  }
+
+  /**
+   * Map the ECU's cleaning status string (firmware routineName() /
+   * updateCleaningStatus()) to the `hydraloop_cleaning_status` enum value.
+   * H600 reports both sides ("A: <state>; B: <state>"): an identical pair
+   * maps to that state, a mixed pair to the active side (or multiple_zones).
+   */
+  mapCleaningStatus(status) {
+    if (typeof status !== 'string' || !status.trim()) return 'unknown';
+    const s = status.toLowerCase();
+    const direct = {
+      initializing: 'initializing',
+      inactive: 'inactive',
+      standby: 'standby',
+      'incoming water': 'incoming_water',
+      'skim level determination': 'skim_level_determination',
+      'filth removal': 'filth_removal',
+      'transfer to storage tank': 'transfer_to_storage_tank',
+      'storage tank self-cleaning': 'storage_tank_self_cleaning',
+      unavailable: 'unavailable',
+    };
+    if (direct[s]) return direct[s];
+
+    const parts = s
+      .split(';')
+      .map((part) => part.split(':').pop().trim())
+      .filter(Boolean);
+    if (parts.length === 2) {
+      const a = direct[parts[0]] || 'unknown';
+      const b = direct[parts[1]] || 'unknown';
+      if (a === b) return a;
+      const active = ['filth_removal', 'skim_level_determination', 'transfer_to_storage_tank', 'storage_tank_self_cleaning'];
+      const aActive = active.includes(a);
+      const bActive = active.includes(b);
+      if (aActive !== bActive) return aActive ? a : b;
+      return 'multiple_zones';
+    }
+    return 'unknown';
+  }
+
+  /**
+   * Add or remove the `hydraloop_bypass_mode` capability depending on
+   * whether the ECU exposes the bypass OnOff endpoint (firmware 9.25.15+).
+   * Idempotent; called from applyAll with the detected endpoint (or null).
+   */
+  async syncBypassCapability(endpointId) {
+    // Guard against overlapping syncs (applyAll can run every 30 s and also
+    // right after bypass/drain commands).
+    if (this._syncingBypassCapability) return;
+    this._syncingBypassCapability = true;
+    try {
+      const has = this.hasCapability('hydraloop_bypass_mode');
+      if (endpointId && !has) {
+        try {
+          await this.addCapability('hydraloop_bypass_mode');
+          this.log(`Bypass endpoint found (endpoint ${endpointId}); added the bypass capability`);
+        } catch (error) {
+          this.log(`Could not add the bypass capability: ${error.message}`);
+        }
+      } else if (!endpointId && has && this.bypassEverSeen) {
+        // Only remove after the endpoint was actually seen once: right after
+        // a (re)start the first data snapshot is incomplete and would
+        // otherwise flap the capability on every boot.
+        try {
+          await this.removeCapability('hydraloop_bypass_mode');
+          this.log('Bypass endpoint no longer exposed; removed the bypass capability');
+        } catch (error) {
+          this.log(`Could not remove the bypass capability: ${error.message}`);
+        }
+      }
+    } finally {
+      this._syncingBypassCapability = false;
+    }
+  }
+
+  /**
+   * Probe the bypass OnOff endpoints (9 on H300, 11 on H600) and return the
+   * endpoint id that responds with a boolean state, or null.
+   */
+  async findBypassEndpoint() {
+    const node = this.matterNode;
+    if (!node || node.state !== NODE_STATE.Connected) return null;
+    try {
+      const client = await node.getInteractionClient();
+      const reports = await client.getMultipleAttributes({
+        attributes: BYPASS_ENDPOINT_CANDIDATES.map((endpointId) => ({
+          endpointId,
+          clusterId: CLUSTERS.onOff,
+          attributeId: ONOFF_ATTRIBUTES.state,
+        })),
+      });
+      for (const endpointId of BYPASS_ENDPOINT_CANDIDATES) {
+        const report = reports.find((r) => r && r.path && r.path.endpointId === endpointId);
+        if (report && report.error === undefined && typeof report.value === 'boolean') return endpointId;
+      }
+    } catch (error) {
+      this.log(`Bypass endpoint probe failed: ${error.message}`);
+    }
+    return null;
+  }
+
+  /**
+   * Set the bypass mode (the "Bypass mode" OnOff endpoint, firmware 9.25.15+).
+   * The ECU stores the request as the current epoch hour; it auto-expires
+   * within the hour and the reported state flips back on its own.
+   */
+  async setBypass(on) {
+    const node = this.matterNode;
+    if (!node) throw new Error('Not connected to the Hydraloop');
+    if (node.state !== NODE_STATE.Connected) throw new Error('The Hydraloop is not connected');
+    const endpointId = await this.findBypassEndpoint();
+    if (!endpointId) {
+      throw new Error('This Hydraloop firmware does not expose a bypass endpoint (requires firmware 9.25.15+)');
+    }
+
+    const clusterClient = node.getClusterClientForDevice(endpointId, OnOffCluster);
+    if (!clusterClient) {
+      throw new Error(`The OnOff cluster (endpoint ${endpointId}) is not available`);
+    }
+
+    if (on) {
+      await clusterClient.on();
+    } else {
+      await clusterClient.off();
+    }
+
+    // Read back after a short grace period.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const client = await node.getInteractionClient();
+    const reports = await client.getMultipleAttributes({
+      attributes: [{ endpointId, clusterId: CLUSTERS.onOff, attributeId: ONOFF_ATTRIBUTES.state }],
+    });
+    for (const report of reports) {
+      if (!report || !report.path || report.error !== undefined) continue;
+      this.data[key(report.path.endpointId, report.path.clusterId, report.path.attributeId)] = report.value;
+    }
+
+    const state = this.data[key(endpointId, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
+    if (typeof state === 'boolean' && state !== on) {
+      throw new Error(`The Hydraloop did not confirm the change (bypass is now ${state ? 'on' : 'off'})`);
+    }
+
+    this.applyAll();
+  }
+
+  /**
+   * Open a drain valve (standard ValveConfigurationAndControl "open" command)
+   * and verify the valve actually transitions to open. Mirrors the Home
+   * Assistant integration's drain buttons.
+   *
+   * @param {'cleaning_tanks'|'reusable_tank'} action
+   */
+  async runDrain(action) {
+    const node = this.matterNode;
+    if (!node) throw new Error('Not connected to the Hydraloop');
+    if (node.state !== NODE_STATE.Connected) throw new Error('The Hydraloop is not connected');
+
+    // The firmware appends the drain valves after the tank endpoints:
+    // H300 -> 7 (cleaning tanks) + 8 (reusable tank), H600 -> 9 + 10.
+    // Read which valve endpoints exist.
+    const client = await node.getInteractionClient();
+    const reports = await client.getMultipleAttributes({
+      attributes: VALVE_ENDPOINT_CANDIDATES.map((endpointId) => ({
+        endpointId,
+        clusterId: CLUSTERS.valveConfigurationAndControl,
+        attributeId: VALVE_ATTRIBUTES.currentState,
+      })),
+    });
+    const valveEndpoints = [];
+    for (const endpointId of VALVE_ENDPOINT_CANDIDATES) {
+      const report = reports.find((r) => r && r.path && r.path.endpointId === endpointId);
+      if (report && report.error === undefined && typeof report.value === 'number') valveEndpoints.push(endpointId);
+    }
+    if (valveEndpoints.length < 2) {
+      throw new Error('No drain valves found on this Hydraloop (expected endpoints 7+8 or 9+10)');
+    }
+    const endpointId = action === 'cleaning_tanks' ? valveEndpoints[0] : valveEndpoints[1];
+
+    const clusterClient = node.getClusterClientForDevice(endpointId, ValveConfigurationAndControlCluster);
+    if (!clusterClient) {
+      throw new Error(`The valve cluster (endpoint ${endpointId}) is not available`);
+    }
+
+    await clusterClient.open();
+    this.log(`Drain command sent to endpoint ${endpointId} (${action})`);
+
+    // Verify: read the valve state a few times at 500 ms, expecting Open (1);
+    // Transitioning (2) is allowed while the valve is still moving.
+    let state = null;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const check = await client.getMultipleAttributes({
+        attributes: [{ endpointId, clusterId: CLUSTERS.valveConfigurationAndControl, attributeId: VALVE_ATTRIBUTES.currentState }],
+      });
+      const report = check.find((r) => r && r.path && r.path.endpointId === endpointId);
+      if (report && report.error === undefined && typeof report.value === 'number') {
+        state = report.value;
+        this.data[key(endpointId, CLUSTERS.valveConfigurationAndControl, VALVE_ATTRIBUTES.currentState)] = state;
+      }
+    }
+    this.applyAll();
+
+    if (state === 1) {
+      this.log(`Drain valve (endpoint ${endpointId}) is open; ${action === 'cleaning_tanks' ? 'the cleaning tanks' : 'the reusable water tank'} is being emptied`);
+    } else {
+      throw new Error(`Drain valve (endpoint ${endpointId}) did not confirm open (state ${state})`);
+    }
   }
 
 

@@ -1,0 +1,25 @@
+{
+  "type": "number",
+  "icon": "/assets/icons/aquarium.svg",
+  "title": {
+    "en": "Recycled this month",
+    "nl": "Deze maand herbruikt"
+  },
+  "desc": {
+    "en": "Recycled water this month",
+    "nl": "Herbruikt water deze maand"
+  },
+  "units": {
+    "en": "L",
+    "nl": "L"
+  },
+  "min": 0,
+  "max": 30000,
+  "step": 0.1,
+  "decimals": 1,
+  "insights": false,
+  "chartType": "spline",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}
