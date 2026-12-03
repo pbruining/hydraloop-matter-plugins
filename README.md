@@ -22,7 +22,7 @@ Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to
 
 ## Prepare the Hydraloop for Matter pairing
 
-1. Get your Matter pairing code from either of these sources.
+1. Get your Matter pairing code from one of these sources.
 
    - **Email.** Find the code in the email you received from Hydraloop.
    - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
