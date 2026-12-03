@@ -248,6 +248,8 @@
       "max": 100,
       "step": 1,
       "decimals": 0,
+      "insights": true,
+      "chartType": "spline",
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
@@ -271,6 +273,8 @@
       "max": 100,
       "step": 1,
       "decimals": 0,
+      "insights": true,
+      "chartType": "spline",
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
@@ -294,6 +298,8 @@
       "max": 300,
       "step": 0.1,
       "decimals": 1,
+      "insights": true,
+      "chartType": "spline",
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
@@ -317,6 +323,8 @@
       "max": 300,
       "step": 0.1,
       "decimals": 1,
+      "insights": true,
+      "chartType": "spline",
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
