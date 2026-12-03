@@ -1,5 +1,9 @@
 # Hydraloop Matter plugins
 
+For the Hydraloop itself — installation, operation, and maintenance — see the
+community [Hydraloop User Manual](https://github.com/NotNotNotScott/HydraloopUserManual).
+More documentation is being added there.
+
 ## Prerequisites
 
 ### Supported Hydraloop
