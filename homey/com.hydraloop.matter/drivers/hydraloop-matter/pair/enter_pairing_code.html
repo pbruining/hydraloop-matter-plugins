@@ -129,13 +129,13 @@
 </head>
 <body style="background:#ffffff !important; color:#1a1a1a !important;">
   <div class="container">
-    <h1 style="color:#111111 !important;">Hydraloop Pairing</h1>
-    <p style="color:#333333 !important;">Enter the 11-digit Matter pairing code from your Hydraloop.</p>
+    <h1 id="pairTitle" style="color:#111111 !important;">Hydraloop Pairing</h1>
+    <p id="pairIntro" style="color:#333333 !important;">Enter the 11-digit Matter pairing code from your Hydraloop.</p>
 
     <!-- Fast path: the Hydraloop is already commissioned in the Homey fabric
          but has no Homey device yet (one tap, no pairing code needed). -->
     <div class="existing" id="existingBox" style="display:none;">
-      <p style="color:#1b5e20 !important; margin:0 0 12px !important;">Your Hydraloop is already connected to this Homey — no pairing code needed.</p>
+      <p id="existingText" style="color:#1b5e20 !important; margin:0 0 12px !important;">Your Hydraloop is already connected to this Homey — no pairing code needed.</p>
       <button id="addExistingBtn" onclick="addExisting()" style="background:#c8e6c9 !important; border-color:#2e7d32 !important; color:#1b5e20 !important;">Add existing Hydraloop</button>
     </div>
     <div class="divider" id="divider">or pair a new Hydraloop</div>
@@ -148,9 +148,56 @@
     <button id="submitBtn" onclick="submitCode()" style="background:#cfe3f8 !important; color:#0d2b4e !important;">Connect</button>
     <div class="status" id="status"></div>
     <div class="error" id="error" style="color:#c62828 !important;"></div>
-    <div class="hint" style="color:#555555 !important;">The Hydraloop must be on the same network as the Homey.</div>
+    <div class="hint" id="pairHint" style="color:#555555 !important;">The Hydraloop must be on the same network as the Homey.</div>
   </div>
   <script>
+    // Pairing view text in the Homey UI language (nl / en fallback).
+    var LANG = ((navigator.language || 'en').slice(0, 2)) === 'nl' ? 'nl' : 'en';
+    var T = {
+      en: {
+        title: 'Hydraloop Pairing',
+        intro: 'Enter the 11-digit Matter pairing code from your Hydraloop.',
+        existing: 'Your Hydraloop is already connected to this Homey — no pairing code needed.',
+        addExisting: 'Add existing Hydraloop',
+        divider: 'or pair a new Hydraloop',
+        connect: 'Connect',
+        hint: 'The Hydraloop must be on the same network as the Homey.',
+        pleaseEnter: 'Please enter a pairing code',
+        connecting: 'Connecting…',
+        looking: 'Looking for your Hydraloop…',
+        found: 'Found your Hydraloop — adding it to the Homey…',
+        commissionFailed: 'Commissioning failed',
+        windowClosed: 'The pairing window was closed. Please start pairing again.'
+      },
+      nl: {
+        title: 'Hydraloop koppelen',
+        intro: 'Voer de 11-cijferige Matter-pairingcode van je Hydraloop in.',
+        existing: 'Je Hydraloop is al met deze Homey verbonden — er is geen pairingcode nodig.',
+        addExisting: 'Bestaande Hydraloop toevoegen',
+        divider: 'of een nieuwe Hydraloop koppelen',
+        connect: 'Koppelen',
+        hint: 'De Hydraloop moet op hetzelfde netwerk staan als de Homey.',
+        pleaseEnter: 'Voer een pairingcode in',
+        connecting: 'Bezig met koppelen…',
+        looking: 'Je Hydraloop wordt gezocht…',
+        found: 'Hydraloop gevonden — wordt toegevoegd aan de Homey…',
+        commissionFailed: 'Koppelen is mislukt',
+        windowClosed: 'Het koppelvenster is gesloten. Start het koppelen opnieuw.'
+      }
+    };
+    var TT = T[LANG] || T.en;
+    function setText(id, text) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+    setText('pairTitle', TT.title);
+    setText('pairIntro', TT.intro);
+    setText('existingText', TT.existing);
+    setText('addExistingBtn', TT.addExisting);
+    setText('divider', TT.divider);
+    setText('submitBtn', TT.connect);
+    setText('pairHint', TT.hint);
+
     var existingNodeId = null;
     var finalized = false;
     var pollTimer = null;
@@ -158,7 +205,7 @@
     function resetButton() {
       var btn = document.getElementById('submitBtn');
       btn.disabled = false;
-      btn.textContent = 'Connect';
+      btn.textContent = TT.connect;
     }
 
     function showStatus(msg) {
@@ -186,7 +233,7 @@
       if (finalized || !nodeId) return;
       finalized = true;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      showStatus('Found your Hydraloop — adding it to the Homey…');
+      showStatus(TT.found);
       Homey.createDevice({
         name: 'Hydraloop',
         data: { nodeId: nodeId },
@@ -211,14 +258,14 @@
             finalize(state.nodeId);
           } else if (state.state === 'error') {
             if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-            showError(state.message || 'Commissioning failed');
+            showError(state.message || TT.commissionFailed);
           } else if (state.state === 'working' && state.message) {
             showStatus(state.message);
           }
         }).catch(function () {
           // The pairing session is gone; stop and tell the user.
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-          showError('The pairing window was closed. Please start pairing again.');
+          showError(TT.windowClosed);
         });
       }, 4000);
     }
@@ -245,14 +292,14 @@
     function submitCode() {
       var code = document.getElementById('pairingCode').value.trim();
       if (!code) {
-        showError('Please enter a pairing code');
+        showError(TT.pleaseEnter);
         return;
       }
       // Immediate visual feedback: disable the button and show a progress state.
       var btn = document.getElementById('submitBtn');
       btn.disabled = true;
-      btn.textContent = 'Connecting…';
-      showStatus('Looking for your Hydraloop…');
+      btn.textContent = TT.connecting;
+      showStatus(TT.looking);
       document.getElementById('error').textContent = '';
 
       // The back-end acknowledges immediately ('started'); completion is
