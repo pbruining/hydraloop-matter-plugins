@@ -128,32 +128,40 @@ module.exports = class HydraloopMatterDriver extends Homey.Driver {
   }
 
   /**
-   * Handle the "enter_pairing_code" pair step: commission the Hydraloop
-   * using the pairing code the user entered.
+   * Handle the custom pairing view: commission the Hydraloop using the
+   * pairing code the user entered.
    *
-   * @param {object} data - The user input from the pair screen.
-   * @returns {Promise<object|void>} The commission result or void on success.
+   * @param {object} session - The Homey PairSession.
    */
-  async onPair(data) {
-    // `data` is the user input from the pair screen. For the "text" template
-    // it contains the value of the "value" field.
-    if (data && typeof data === 'object' && data.value !== undefined) {
-      const pairingCode = String(data.value || '').trim();
+  async onPair(session) {
+    // Show the custom view for entering the pairing code.
+    await session.showView('enter_pairing_code');
+
+    // Handle the "commission" event from the front-end.
+    session.setHandler('commission', async (pairingCode) => {
       this.log(`Commissioning Hydraloop with pairing code: ${pairingCode}`);
       try {
-        const nodeId = await this.matterController.commission(pairingCode, {
+        // Show a loading view while commissioning.
+        await session.showView('loading');
+        const nodeId = await this.matterController.commission(String(pairingCode || '').trim(), {
           onProgress: (msg) => this.log(`Commission progress: ${msg}`),
         });
         this.log(`Commissioned node ${nodeId}`);
-        // Return the node id so the next step can use it.
-        return { nodeId };
+        // Close the pair session — the device is created by the front-end.
+        await session.done();
       } catch (error) {
         this.error(`Commissioning failed: ${error.message}`);
-        // Throw to show the error to the user and stay on the same step.
-        throw new Error(error.message);
+        // Go back to the pairing code view so the user can retry.
+        await session.showView('enter_pairing_code');
+        // Emit the error message to the front-end.
+        await session.emit('error', error.message);
       }
-    }
-    // Fallback: no input, do nothing (navigation is handled by driver.json).
+    });
+
+    // Handle the "showView" event (fires when the view changes).
+    session.setHandler('showView', async (viewId) => {
+      this.log(`Pair view changed to: ${viewId}`);
+    });
   }
 
   async onUninit() {

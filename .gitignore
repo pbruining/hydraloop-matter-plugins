@@ -20,3 +20,10 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Stray local copies and temp files
+.tmp/
+HydraloopServer/
+
+# Homey app runtime state (fabric keys, never source)
+homey/com.hydraloop.matter/data/
