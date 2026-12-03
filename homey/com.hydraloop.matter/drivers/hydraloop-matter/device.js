@@ -136,7 +136,7 @@ function pollPaths() {
  *                           profile; requires the 0xFFF1FC05 cluster)
  *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
  *                           attribute 0, liters / 1000)
- *   onoff                 - the "cloud logging" switch (endpoint 3 OnOff)
+ *   hydraloop_cloud_logging - the "cloud logging" switch (endpoint 3 OnOff)
  *   hydraloop_cloud_connected - HDM/cloud connection state (diagnostics
  *                           0xFFF1FC01 attribute 1)
  *   hydraloop_recycled_today/_week/_month - period counters (0xFFF1FC07
@@ -169,15 +169,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     await this.removeAlarmWaterCapability();
     await this.migrateInfoPointCapabilities();
     await this.removeCleaningStatusCapability();
+    await this.migrateCloudLoggingCapability();
 
-    this.registerCapabilityListener('onoff', async (value) => {
+    this.registerCapabilityListener('hydraloop_cloud_logging', async (value) => {
       try {
         this.log(`Cloud logging switch: ${value ? 'on' : 'off'} (user request)`);
         await this.setCloudLogging(!!value);
       } catch (error) {
         this.error(`Could not change the cloud logging switch: ${error.message}`);
         try {
-          await this.setCapabilityValue('onoff', !value);
+          await this.setCapabilityValue('hydraloop_cloud_logging', !value);
         } catch {
           // keep the reported state as the last known truth
         }
@@ -297,6 +298,28 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
     } catch (error) {
       this.log(`Could not remove the cleaning status capability: ${error.message}`);
+    }
+  }
+
+  /**
+   * One-time migration: cloud logging moved from the built-in `onoff`
+   * capability (Homey renders a quick-action power button for it on the
+   * home-screen card) to a dedicated boolean capability without that
+   * button. Cloud logging is a consequential action and should not sit on
+   * the card like a light switch.
+   */
+  async migrateCloudLoggingCapability() {
+    try {
+      if (!this.hasCapability('hydraloop_cloud_logging')) {
+        await this.addCapability('hydraloop_cloud_logging');
+        this.log('Migration: added the hydraloop_cloud_logging capability');
+      }
+      if (this.hasCapability('onoff')) {
+        await this.removeCapability('onoff');
+        this.log('Migration: removed the built-in onoff capability (no power button on the card)');
+      }
+    } catch (error) {
+      this.log(`Cloud logging migration: ${error.message}`);
     }
   }
 
@@ -670,7 +693,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
                 this.setCapabilitySafe('meter_water', totalCubicMeters);
       }
       if (cloudOn !== null) {
-        this.setCapabilitySafe('onoff', cloudOn);
+        this.setCapabilitySafe('hydraloop_cloud_logging', cloudOn);
       }
       if (recycledToday !== null) {
         this.setCapabilitySafe('hydraloop_recycled_today', recycledToday);

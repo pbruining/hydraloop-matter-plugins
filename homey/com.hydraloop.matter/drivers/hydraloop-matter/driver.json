@@ -17,7 +17,7 @@
     "measure_tank_volume_t1t2",
     "measure_tank_level_t1t2",
     "meter_water",
-    "onoff",
+    "hydraloop_cloud_logging",
     "measure_tank_level_t3",
     "measure_tank_volume_t3",
     "hydraloop_cloud_connected",

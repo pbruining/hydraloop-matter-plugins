@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Cloud logging",
+    "nl": "Cloud logging"
+  },
+  "desc": {
+    "en": "Send usage and status data to the Hydraloop cloud (HDM)",
+    "nl": "Verstuur gebruik- en statusgegevens naar de Hydraloop cloud (HDM)"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "icon": "/assets/icons/cloud.svg"
+}
