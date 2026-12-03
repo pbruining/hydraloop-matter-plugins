@@ -24,6 +24,9 @@
   "capabilitiesOptions": {
     "measure_tank_volume_t3": {
       "decimals": 1
+    },
+    "meter_water": {
+      "decimals": 2
     }
   },
   "settings": [
