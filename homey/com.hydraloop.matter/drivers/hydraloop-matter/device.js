@@ -116,9 +116,9 @@ function pollPaths() {
  *   availability          - the node's Matter connection state (via
  *                           setAvailable()/setUnavailable(); Homey has no
  *                           generic "online" capability)
- *   alarm_water           - fault 104 "Water leak" (or, if the vendor fault
- *                           cluster is absent, the native WaterLeakSensor)
- *   alarm_problem         - any other active fault (UV lamp, transfer, ...)
+ *   alarm_problem         - any active fault (water leak on older firmware,
+ *                           UV lamp, transfer, ...; there is no dedicated
+ *                           water alarm — the ECU stopped reporting leaks)
  *   measure_tank_volume_t1t2 - combined T1 + T2 process tank volume in liters
  *                           (calibrated pressure -> volume per hardware
  *                           profile; requires the 0xFFF1FC05 cluster)
@@ -139,10 +139,10 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     this.data = {}; // "endpoint/cluster/attribute" -> value
     this.extendedData = {}; // extended data points for flow cards
     this.activeFaultCodes = new Set();
-    this.lastLeakState = null;
     this.vendorNameLogged = false;
 
     await this.migrateInsightsCapabilities();
+    await this.removeAlarmWaterCapability();
 
     this.registerCapabilityListener('onoff', async (value) => {
       try {
@@ -195,16 +195,39 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
   }
 
+  /**
+   * One-time migration: remove the obsolete `alarm_water` capability from
+   * already paired devices. The ECU stopped reporting water leaks, the
+   * capability left the driver, and any fault (leak included, on firmware
+   * that still reports it) now surfaces as `alarm_problem`.
+   */
+  async removeAlarmWaterCapability() {
+    try {
+      if (this.getStoreValue('alarmWaterRemoved')) return;
+      if (this.hasCapability('alarm_water')) {
+        await this.removeCapability('alarm_water');
+        this.log('Migration: removed the obsolete alarm_water capability');
+      }
+      await this.setStoreValue('alarmWaterRemoved', true);
+    } catch (error) {
+      this.error(`alarm_water migration failed (will retry on next app start): ${error.message}`);
+    }
+  }
+
   async onAdded() {
     this.log(`Hydraloop device added (node ${this.nodeId})`);
-    // A freshly paired device already has the insights flag from the
-    // manifest; mark it so the one-time migration in onInit is skipped.
+    // A freshly paired device already has the current capability set from
+    // the manifest; mark it so the one-time migrations in onInit are
+    // skipped.
     try {
       if (!this.getStoreValue('insightsMigrated')) {
         await this.setStoreValue('insightsMigrated', true);
       }
+      if (!this.getStoreValue('alarmWaterRemoved')) {
+        await this.setStoreValue('alarmWaterRemoved', true);
+      }
     } catch {
-      // non-fatal: the migration in onInit is a harmless no-op here
+      // non-fatal: the migrations in onInit are harmless no-ops here
     }
     this.connectAndSubscribe();
   }
@@ -426,13 +449,13 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const faults = faultsRaw !== undefined ? this.decodeFaults(faultsRaw) : null;
       const currentCodes = new Set(faults ? faults.map((fault) => fault.code) : []);
 
+      // Any active fault is a "problem" now that the dedicated water alarm
+      // is gone: the ECU stopped reporting water leaks, but on older firmware
+      // (vendor fault cluster absent) the native leak sensor still counts.
       const leakAttribute = data[key(ENDPOINTS.server, CLUSTERS.waterLeakSensor, LEAK_ATTRIBUTES.leak)];
-      const leakActive = faults
-        ? currentCodes.has(FAULT_CODES.waterLeak)
-        : typeof leakAttribute === 'number' && leakAttribute !== 0;
       const problemActive = faults
-        ? [...currentCodes].some((code) => code !== FAULT_CODES.waterLeak)
-        : false;
+        ? currentCodes.size > 0
+        : typeof leakAttribute === 'number' && leakAttribute !== 0;
 
       // --- Process tank volume (T1 + T2) + combined level (% + H600 B-side) ----
       let volume = null;
@@ -475,7 +498,6 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const cloudOn = typeof cloudState === 'boolean' ? cloudState : null;
 
       // --- Apply --------------------------------------------------------
-      this.setCapabilitySafe('alarm_water', leakActive);
       this.setCapabilitySafe('alarm_problem', problemActive);
       if (volume !== undefined && volume !== null) {
                 this.setCapabilitySafe('measure_tank_volume_t1t2', volume);
@@ -485,11 +507,6 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
       if (cloudOn !== null) {
         this.setCapabilitySafe('onoff', cloudOn);
-      }
-
-      if (leakActive !== this.lastLeakState) {
-        this.log(`Hydraloop leak state: ${leakActive ? 'LEAK (alarm raised)' : 'ok'}`);
-        this.lastLeakState = leakActive;
       }
 
       // --- Extended device data (stored for flow cards & getDeviceData) ---
