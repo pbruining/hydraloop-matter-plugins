@@ -127,6 +127,7 @@
         gap: 8px;
         padding: 10px 16px;
         border-top: 1px solid #21262d;
+        flex-wrap: wrap;
     }
     #command {
         flex: 1;
@@ -181,6 +182,10 @@
     <input id="command" type="text" maxlength="4096" autocomplete="off" spellcheck="false"
            placeholder="Send a command to the ECU (Enter sends, CR-terminated)…">
     <button id="send">Send</button>
+    <button id="matterCode"
+            title="Print the ECU's Matter pairing code (the 11-digit code you enter in a Matter app) to the console. Requires Matter-enabled firmware (Hydraloop main).">Get Matter Pairing Code</button>
+    <button id="matterPair"
+            title="Open the Matter commissioning window for 5 minutes and print the pairing code. Requires Matter-enabled firmware (Hydraloop main).">Start Matter Pairing</button>
 </div>
 
 <div class="info">115200 baud · 8N1 · Web Serial API (Chromium: Chrome/Edge) · self-contained page, no server needed</div>
@@ -200,6 +205,9 @@
  *   - reconnect without a new user gesture after the first port picker
  *   - reset pulse: RTS asserted 100 ms (CP2102 auto-reset drives EN low),
  *     DTR/IO0 untouched
+ *   - Matter shortcuts: one raw byte each, no CR — the Matter build of the
+ *     Hydraloop-Micro-Main firmware answers 'F' (pairing code) and 'E'
+ *     (open the 5-minute commissioning window) immediately
  *
  * One self-contained file so it can run from file:// (a secure context
  * per the Secure Contexts spec) or any static host.
@@ -224,6 +232,8 @@ const closeBtn = document.getElementById('close');
 const resetBtn = document.getElementById('reset');
 const commandInput = document.getElementById('command');
 const sendBtn = document.getElementById('send');
+const matterCodeBtn = document.getElementById('matterCode');
+const matterPairBtn = document.getElementById('matterPair');
 
 /* ---- state ---- */
 let state = 'disconnected';   // disconnected | connecting | connected | reconnecting
@@ -680,6 +690,8 @@ function updateControls() {
     const canWrite = state === 'connected' && port && port.isOpen();
     commandInput.disabled = !canWrite;
     sendBtn.disabled = !canWrite || commandInput.value.length === 0;
+    matterCodeBtn.disabled = !canWrite;
+    matterPairBtn.disabled = !canWrite;
 }
 
 /* ------------------------------------------------------------------ */
@@ -731,6 +743,27 @@ async function sendCommand() {
         showBanner('Send failed: ' + (e.message || e), 'error');
     } finally {
         updateControls();
+    }
+}
+
+/**
+ * Send a one-byte Matter console command to the ECU. The Matter build of
+ * the Hydraloop-Micro-Main firmware handles these raw characters
+ * immediately, byte by byte (no CR needed), in
+ * CommandInputController::receiveThroughUsbSerial:
+ *   D → print the Matter status
+ *   E → open the Matter commissioning window for 5 minutes (prints the code)
+ *   F → print the Matter pairing code
+ */
+async function sendMatterCommand(c) {
+    if (!port || !port.isOpen()) {
+        return;
+    }
+    try {
+        await port.write(new TextEncoder().encode(c));
+        addEntry('tx', c);
+    } catch (e) {
+        showBanner('Send failed: ' + (e.message || e), 'error');
     }
 }
 
@@ -832,6 +865,8 @@ connectBtn.addEventListener('click', connect);
 closeBtn.addEventListener('click', closeConnection);
 resetBtn.addEventListener('click', resetEcu);
 sendBtn.addEventListener('click', sendCommand);
+matterCodeBtn.addEventListener('click', () => sendMatterCommand('F'));
+matterPairBtn.addEventListener('click', () => sendMatterCommand('E'));
 commandInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
         sendCommand();

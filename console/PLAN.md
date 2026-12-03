@@ -5,6 +5,15 @@ page, verified in a headless Chromium run with a scripted fake Web Serial port:
 connect, streaming decode, CR-terminated command write, port-loss detection,
 gesture-less reconnect at 115200, manual close — all green, no console errors).**
 
+v1.1 (2026-12-03): two Matter shortcuts in the command bar — **Get Matter
+Pairing Code** sends the raw `F` command, **Start Matter Pairing** sends the
+raw `E` command. The Matter build of the Hydraloop-Micro-Main firmware
+handles single raw characters `D`/`E`/`F` directly, byte by byte (no CR
+needed), in `CommandInputController::receiveThroughUsbSerial()` (`#if
+HYDRALOOP_MATTER`, i.e. `[env:hydraloop]` only): `F` → "Matter pairing
+code: …", `E` → opens the 5-minute basic commissioning window (DNS-SD) and
+prints the code, `D` → Matter status dump.
+
 Decisions taken on the open questions (defaults, 2026-12-03):
 1. Scope: as specced — console + Reset button (firmware flash out of scope).
 2. Single self-contained `index.html` (works from `file://`, no build step).
