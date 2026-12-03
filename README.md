@@ -32,6 +32,8 @@ Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to
 
 2. Connect the Hydraloop to the same local network as Home Assistant or Homey. Matter discovery needs IPv6 and multicast DNS on that network. If you used the captive portal, reconnect your phone or computer to your local network before continuing.
 
+   **Note.** After a reboot, the Hydraloop is pairable via Matter for 15 minutes after boot. If you miss that window, restart the Hydraloop — or open a commissioning window on demand, for example via the [USB serial console](#usb-serial-console).
+
 Continue with [Home Assistant](#home-assistant) or [Homey](#homey).
 
 ## Home Assistant
