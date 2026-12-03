@@ -74,19 +74,21 @@ Homey's native Matter support at the same time as this app's own fabric.
    | vendor `1/0xFFF1FC04/0` fault 104 "Water leak"                   | `alarm_water` |
    | vendor `1/0xFFF1FC04/0` any other active fault                   | `alarm_problem` |
    | vendor `1/0x0033/0` native WaterLeakSensor (only when the fault cluster is absent) | `alarm_water` (fallback) |
-   | vendor `1/0xFFF1FC05/*` T1+T2 pressure & leveling measurements (endpoints 6/8) | `measure_content_volume` in liters (calibrated per hardware profile) |
+   | vendor `1/0xFFF1FC05/*` T1+T2 pressure & leveling measurements (endpoints 6/8) | `measure_tank_volume_t1t2` in liters and `measure_tank_level_t1t2` in percent (calibrated per hardware profile) |
+   | vendor `1/0xFFF1FC05/*` T3 pressure & level measurements (endpoint 2) | `measure_tank_volume_t3` in liters and `measure_tank_level_t3` in percent (calibrated per hardware profile and T3 model) |
    | vendor `1/0xFFF1FC07/0` total recycled water (L)                 | `meter_water` in m3 (L / 1000) |
    | OnOff `3/0x0006/0` cloud logging switch                          | `onoff` |
 
-   **Tank calibration.** The `measure_content_volume` value is not a direct
-   reading: the ECU reports the T1/T2 tank pressures and a volume ratio, and
-   the app converts pressure to liters with the per-hardware-profile
+   **Tank calibration.** The T1+T2 and T3 values are not direct readings:
+   the ECU reports tank pressures and a volume ratio, and the app converts
+   pressure to liters (and percent) with the per-hardware-profile
    calibration tables (`lib/tank-calibration.js`, ported from the Home
    Assistant integration). The profile is chosen with the "Hydraloop
    hardware profile" device setting: `V2_0` (2.x hardware, default) or
-   `V1_5` (1.4/1.5 hardware). The combined T1+T2 volume is only reported
-   once the ECU provides leveled data; on a dual-side (H600) unit both
-   endpoints (6 and 8) are combined.
+   `V1_5` (1.4/1.5 hardware); the T3 model (`H300` / `H600`) is derived from
+   the raw `tank_profile` attribute. The combined T1+T2 volume is only
+   reported once the ECU provides leveled data; on a dual-side (H600) unit
+   both endpoints (6 and 8) are combined.
 
    **Flow trigger: "A Hydraloop fault changed".** The app fires this
    trigger for every fault that is raised or cleared (fault code, name,
@@ -95,12 +97,14 @@ Homey's native Matter support at the same time as this app's own fabric.
    without waiting for the poll; the authoritative state is the
    `ActiveFaults` attribute.
 
-   Homey has no generic `online`, `level` or percent capability, so
-   availability is managed via `setAvailable()`/`setUnavailable()` and tank
-   levels are exposed as volumes in liters. The T1/T2/T3 percentages, the
-   recycled-water period counters (today/week/month), the cleaning status
-   string and the RAM diagnostics are read and logged but not yet exposed as
-   capabilities.
+   Homey has no generic `online` capability, so availability is managed via
+   `setAvailable()`/`setUnavailable()`. Tank levels and volumes are exposed
+   as custom capabilities (`measure_tank_level_t1t2`, `measure_tank_level_t3`,
+   `measure_tank_volume_t1t2`, `measure_tank_volume_t3`); the tank
+   capabilities carry custom tank icons (`assets/icons/tank-*.svg`, upper or
+   lower parts filled in white). The recycled-water period counters
+   (today/week/month), the cleaning status string and the RAM diagnostics
+   are read and logged but not yet exposed as capabilities.
 
 4. **Device removal**: removing the device in Homey also decommissions the
    node from this app's fabric (the Hydraloop remains paired to any other
@@ -125,7 +129,7 @@ lib/
   storage.js                 matter.js Storage backend on a JSON file
   hydraloop-data.js          endpoint/cluster/attribute constants (from the firmware)
   tank-calibration.js        T1/T2 pressure -> volume calibration (ported from the HA integration)
-assets/images/               app icons (placeholder — replace before publishing)
+assets/icons/                custom tank capability icons (tank-t1t2.svg, tank-t3.svg)
 ```
 
 ## Development
@@ -166,11 +170,11 @@ app starts cleanly; it just cannot discover the Hydraloop on your LAN.
 
 v0.2 ports the mapping from the Home Assistant integration (faults, T1/T2
 calibrated tank volume, recycled water, cloud logging switch, fault-changed
-flow trigger). Still planned:
+flow trigger) and exposes the per-tank percentages (T1/T2 and T3) as custom
+level capabilities. Still planned:
 
-- Expose the per-tank percentages (T1/T2/T3) and the recycled-water period
-  counters as additional capabilities once the Homey mapping for them is
-  settled,
+- Expose the recycled-water period counters as additional capabilities once
+  the Homey mapping for them is settled,
 - HDM cloud connection state (diagnostics attribute 1) as a
   "Hydraloop cloud connected" status with a Flow trigger for
   connected / disconnected,
