@@ -181,4 +181,69 @@ See the [Home Assistant guide](home_assistant/README.md) for dashboard options a
 
 ## Homey
 
-See the [Homey app guide](homey/com.hydraloop.matter/README.md).
+The Homey plugin is the [`com.hydraloop.matter` app](homey/com.hydraloop.matter).
+Unlike the Home Assistant integration, it does not rely on Homey's native Matter
+support: the app runs its own Matter controller inside the Homey, so it can expose
+the Hydraloop data points that Homey's built-in Matter integration does not map
+yet.
+
+### Install the app
+
+The app is not in the Homey app store yet. Install it on your Homey Pro with the
+[Homey CLI](https://developers.homey.app/docs/Homey-CLI-Setup) on a computer on
+the same network:
+
+1. From the `homey/com.hydraloop.matter` folder of this repository, run
+   `homey app run -r`. The `-r` flag runs the app on the Homey Pro itself, which
+   is required because Matter discovery needs the controller and the Hydraloop on
+   the same network segment.
+2. Wait until the output shows `Homey App com.hydraloop.matter successfully installed`.
+
+### Pair the Hydraloop
+
+1. Make sure the Hydraloop is connected to the same local network as the Homey
+   Pro. Matter discovery needs IPv6 and multicast DNS on that network.
+2. If the Hydraloop is already commissioned to another Matter controller (for
+   example Homey's built-in Matter support), open a commissioning window on it
+   first: in the Hydraloop Device Manager, open **Matter → Commissioning
+   window**, or send USB serial command `E` (HDM command `45`). The window stays
+   open for 5 minutes.
+3. Get the 11-digit Matter pairing code. See [Prepare the Hydraloop for Matter
+   pairing](#prepare-the-hydraloop-for-matter-pairing).
+4. In Homey, go to **Devices → Add device**, select **Hydraloop (Matter)**, and
+   enter the pairing code. Commissioning can take up to a couple of minutes; when
+   it finishes, the Hydraloop appears under **Devices**.
+
+### What the device shows
+
+| Capability | Shows |
+|---|---|
+| Water alarm | Active "Water leak" fault (104) |
+| Problem alert | Any other active fault (UV lamp, transfer, …) |
+| Upper tank volume | T1 + T2 process water in liters (calibrated per hardware profile) |
+| Upper tank level | T1 + T2 level in percent |
+| Lower tank level | T3 level in percent |
+| Lower tank volume | T3 water in liters |
+| Water meter | Total recycled water in m³ |
+| Cloud logging | The device's cloud logging switch |
+
+The device also goes **online/offline** with the Matter connection state, and the
+**A Hydraloop fault changed** flow trigger fires for every fault that is raised or
+cleared.
+
+### Hardware profile
+
+The tank volumes are calibrated per hardware profile. The device setting
+**Hydraloop hardware profile** defaults to `V2_0` (2.x hardware); select `V1_5`
+for 1.4/1.5 hardware.
+
+### Troubleshooting
+
+- **Device not found, or pairing times out.** The Homey Pro must be on the same
+  local network segment as the Hydraloop, and the commissioning window must still
+  be open (5 minutes). Open a new window and try again.
+- **No readings after pairing.** The initial state read and the 30-second poll
+  fill in the capabilities; give it a minute.
+
+For the technical details (Matter internals, the full capability mapping,
+development), see the [Homey app guide](homey/com.hydraloop.matter/README.md).
