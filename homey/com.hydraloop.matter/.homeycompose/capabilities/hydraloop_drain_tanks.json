@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Empty tanks",
+    "nl": "Leeg tanks"
+  },
+  "desc": {
+    "en": "Open both drain valves and empty the tanks (one-shot action)",
+    "nl": "Open beide afvoerkranen en maak de tanks leeg (eenmalige actie)"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "icon": "/assets/icons/faucet.svg"
+}
