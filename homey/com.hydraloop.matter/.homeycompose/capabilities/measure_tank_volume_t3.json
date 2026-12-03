@@ -1,0 +1,22 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Lower tank volume",
+    "nl": "Volume T3"
+  },
+  "desc": {
+    "en": "Water volume of the lower tank (T3)",
+    "nl": "Watervolume van de onderste tank (T3)"
+  },
+  "units": {
+    "en": "L",
+    "nl": "L"
+  },
+  "min": 0,
+  "max": 300,
+  "step": 0.1,
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

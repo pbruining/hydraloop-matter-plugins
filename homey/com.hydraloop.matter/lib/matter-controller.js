@@ -275,8 +275,8 @@ class MatterController {
       throw new MatterControllerError('Matter controller is not running');
     }
 
-    const { identifierData, passcode, source } = this.parsePairingInput(input);
-    onProgress?.(`Parsed ${source}; searching for the Hydraloop on the network...`);
+    const { identifierData, passcode } = this.parsePairingInput(input);
+    onProgress?.('Searching for the Hydraloop on the network...');
 
     let nodeId;
     try {
@@ -294,16 +294,32 @@ class MatterController {
         true, // connect the node right after commissioning
       );
     } catch (error) {
+      const msg = error.message || String(error);
+      // If Matter reports the device is already commissioned into this fabric,
+      // it is already paired — there is nothing left to commission. Adopt the
+      // existing node so the front-end can create its Homey device with the
+      // correct config.
+      if (/already commissioned/i.test(msg)) {
+        const ids = this.listNodeIds();
+        if (ids.length) {
+          this.log(`Hydraloop is already commissioned into the fabric; adopting existing node ${ids[0]}`);
+          return String(ids[0]);
+        }
+      }
       throw new MatterControllerError(
-        `Commissioning failed: ${error.message || error}. ` +
+        `Commissioning failed: ${msg}. ` +
           'Check that the Hydraloop is on the same network as the Homey, that the pairing code is correct, ' +
           'and that a commissioning window is open if the device is already paired to another controller.',
         error,
       );
     }
 
-    this.log(`Hydraloop commissioned as node ${nodeId}`);
-    return nodeId;
+    // Node ids are 64-bit and can exceed Number.MAX_SAFE_INTEGER, so matter.js
+    // returns them as BigInt. Convert to a string so the value is JSON-safe when
+    // it is emitted to the front-end or stored in the Homey device data.
+    const nodeIdStr = String(nodeId);
+    this.log(`Hydraloop commissioned as node ${nodeIdStr}`);
+    return nodeIdStr;
   }
 
   /**
@@ -353,7 +369,7 @@ class MatterController {
   async removeNode(nodeId) {
     if (!this.isRunning) return;
     try {
-      await this.controller.removeNode(nodeId, true);
+      await this.controller.removeNode(BigInt(nodeId), true);
       this.log(`Removed node ${nodeId} from the fabric`);
     } catch (error) {
       this.log(`Could not remove node ${nodeId} from the fabric: ${error.message}`);

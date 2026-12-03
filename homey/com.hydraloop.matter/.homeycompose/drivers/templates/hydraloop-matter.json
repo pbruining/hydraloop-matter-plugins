@@ -18,7 +18,8 @@
     "measure_tank_level",
     "meter_water",
     "onoff",
-    "measure_tank_level_t3"
+    "measure_tank_level_t3",
+    "measure_tank_volume_t3"
   ],
   "capabilitiesOptions": {
     "measure_content_volume": {
@@ -27,6 +28,9 @@
         "en": "Upper tank volume",
         "nl": "Volume T1/T2"
       }
+    },
+    "measure_tank_volume_t3": {
+      "decimals": 1
     }
   },
   "settings": [
@@ -38,16 +42,23 @@
         "nl": "Hydraloop hardware profiel"
       },
       "hint": {
-        "en": "Calibration profile for the T1 + T2 tank volume. 2.x hardware (current models) uses V2_0; older 1.4/1.5 hardware uses V1_5.",
-        "nl": "Kalibratieprofiel voor het volume van de T1 + T2 tanks. Hardware 2.x (huidige modellen) gebruikt V2_0; oudere 1.4/1.5 hardware gebruikt V1_5."
+        "en": "Calibration profile for the T1 + T2 tank volume and the T3 (lower tank) model. 2.x H600 / 2.x H300 for current hardware; 1.4/1.5 (always H300) for older systems.",
+        "nl": "Kalibratieprofiel voor het volume van de T1 + T2 tanks én het model van de T3 (onderste tank). 2.x H600 / 2.x H300 voor huidige hardware; 1.4/1.5 (altijd H300) voor oudere systemen."
       },
-      "value": "V2_0",
+      "value": "V2_0_H300",
       "values": [
         {
-          "id": "V2_0",
+          "id": "V2_0_H600",
           "label": {
-            "en": "2.x (default)",
-            "nl": "2.x (standaard)"
+            "en": "2.x H600",
+            "nl": "2.x H600"
+          }
+        },
+        {
+          "id": "V2_0_H300",
+          "label": {
+            "en": "2.x H300",
+            "nl": "2.x H300"
           }
         },
         {

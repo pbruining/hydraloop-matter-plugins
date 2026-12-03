@@ -155,9 +155,113 @@ const CLUSTER_TANKS = 0x0079;
 const TANK_ATTRIBUTES = { condition: 0 };
 const PROCESS_TANK_ATTRIBUTES = { t1Pressure: 0, t2Pressure: 1, leveledT2: 2, volumeRatio: 3 };
 
+/**
+ * T3 (lower/storage tank) pressure-to-liter calibration, per hardware
+ * profile. Ported from the HDM backend `T3LevelsService` (measured
+ * pressure → liter curves) and `TANK_HEIGHT_PROFILES` (usable window).
+ *
+ * Profile keys combine the device type (H300/H600) and the hardware
+ * version (V1_5/V2_0):
+ *   - `V1_5`   hardware (1.4/1.5) → H300_V1_5
+ *   - `V2_0` + H300               → H300_V2_0
+ *   - `V2_0` + H600               → H600_V2_0
+ */
+const T3_PROFILES = {
+  H300_V1_5: {
+    pressure: [0, 68, 76, 125, 176, 225, 275, 323, 365, 401, 437, 472, 516, 564],
+    liters: [0, 8, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120],
+  },
+  H300_V2_0: {
+    pressure: [0, 59, 82, 105, 127, 151, 175, 198, 221, 243, 267, 290, 313, 334, 356, 376, 393, 410, 426, 444, 461, 478, 495, 514, 535, 553, 574],
+    liters: [0, 4.5, 9, 13.5, 18, 22.5, 27, 31.5, 36, 40.5, 45, 49.5, 54, 58.5, 63, 67.5, 72, 76.5, 81, 85.5, 90, 94.5, 99, 103.5, 108, 112.5, 117],
+  },
+  H600_V2_0: {
+    pressure: [0, 58, 74, 93, 112, 132, 155, 179, 203, 228, 253, 280, 307, 334, 356, 376, 394, 412, 430, 448, 466, 484, 502, 522, 543, 564, 587, 613, 707],
+    liters: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280],
+  },
+};
+
+/**
+ * Usable T3 pressure window per profile, from `TANK_HEIGHT_PROFILES`:
+ * `tank3Min` (backwash/bottom allowance) and `tank3DashboardFull` (the
+ * pressure the dashboard treats as the 100 % reference).
+ */
+const T3_WINDOW = {
+  H300_V1_5: { min: 87, full: 510 },
+  H300_V2_0: { min: 87, full: 530 },
+  H600_V2_0: { min: 87, full: 530 },
+};
+
+/**
+ * Linear interpolation of the T3 pressure → liters curve.
+ *
+ * @param {string} profile One of T3_PROFILES.
+ * @param {number} pressure Tank pressure.
+ * @returns {number} Liters (2-decimal), clamped to the curve's range.
+ */
+function t3PressureToLiters(profile, pressure) {
+  const curve = T3_PROFILES[profile];
+  if (!curve) return NaN;
+  const { pressure: xs, liters: ys } = curve;
+
+  if (pressure <= xs[0]) return ys[0];
+  if (pressure >= xs[xs.length - 1]) return ys[ys.length - 1];
+
+  let upper = 1;
+  while (upper < xs.length && xs[upper] < pressure) upper += 1;
+  const fraction = (pressure - xs[upper - 1]) / (xs[upper] - xs[upper - 1]);
+  const value = ys[upper - 1] + fraction * (ys[upper] - ys[upper - 1]);
+  return Math.floor(value * 100 + 0.5) / 100;
+}
+
+/**
+ * Convert the T3 fill percentage (as reported by the Matter device) to the
+ * total water in the tank, in liters.
+ *
+ * The percentage spans the usable window `[min, max]` (liters), so:
+ *   liters = min + percent × (max - min) / 100
+ *
+ * @param {string} profile One of T3_PROFILES (e.g. `H600_V2_0`).
+ * @param {number} percent Fill percentage 0-100.
+ * @returns {number|null} Total liters (1-decimal), or null when invalid.
+ */
+function t3Volume(profile, percent) {
+  if (typeof percent !== 'number' || !Number.isFinite(percent)) return null;
+  const clamped = Math.max(0, Math.min(100, percent));
+  const window = T3_WINDOW[profile];
+  if (!window) return null;
+  const min = t3PressureToLiters(profile, window.min);
+  const max = t3PressureToLiters(profile, window.full);
+  if (Number.isNaN(min) || Number.isNaN(max) || max <= min) return null;
+  return displayLiters(min + (clamped / 100) * (max - min));
+}
+
+/**
+ * Map the app's `tank_profile` setting + tank model to a T3 profile key.
+ *   - `V1_5`                → H300_V1_5 (older 1.4/1.5 hardware is H300)
+ *   - `V2_0` + H300         → H300_V2_0
+ *   - `V2_0` + H600         → H600_V2_0
+ *
+ * @param {string} tankProfile The `tank_profile` setting (V1_5 / V2_0).
+ * @param {string} tankModel   The T3 tank model (H300 / H600).
+ * @returns {string|null} A T3_PROFILES key, or null when unknown.
+ */
+function t3ProfileKey(tankProfile, tankModel) {
+  const profile = tankProfile === 'V1_5' ? 'H300_V1_5' : null;
+  if (profile) return profile;
+  if (tankProfile !== 'V2_0') return null;
+  const model = tankModel === 'H600' ? 'H600_V2_0' : 'H300_V2_0';
+  return T3_PROFILES[model] ? model : null;
+}
+
 module.exports = {
   PROFILES,
   FULL_PRESSURE,
+  T3_PROFILES,
+  T3_WINDOW,
+  t3Volume,
+  t3ProfileKey,
+  t3PressureToLiters,
   liters,
   displayLiters,
   tankReadings,

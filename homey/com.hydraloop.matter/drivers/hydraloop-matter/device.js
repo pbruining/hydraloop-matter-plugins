@@ -20,7 +20,7 @@ const {
   FAULT_DISPLAY_NAMES,
 } = require('../../lib/hydraloop-data');
 
-const { tankReadings, PROFILES } = require('../../lib/tank-calibration');
+const { tankReadings, PROFILES, t3Volume, t3ProfileKey } = require('../../lib/tank-calibration');
 
 // Polling interval, matching the Home Assistant integration (30 s). The
 // Matter subscription pushes attribute reports in real time; the poll is a
@@ -335,9 +335,36 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     return faults;
   }
 
+  /**
+   * Raw `tank_profile` setting value. Format:
+   *   - `V1_5`        (1.4/1.5 hardware, H300 T3)
+   *   - `V2_0_H300`   (2.x hardware, H300 T3)
+   *   - `V2_0_H600`   (2.x hardware, H600 T3)
+   */
+  getTankProfileRaw() {
+    const value = this.getSetting('tank_profile');
+    if (value === undefined || value === null || value === '') return 'V2_0_H300';
+    return String(value);
+  }
+
+  /**
+   * The T1 + T2 process-tank calibration profile (V1_5 / V2_0), extracted
+   * from the raw `tank_profile` setting.
+   */
   getTankProfile() {
-    const profile = String(this.getSetting('tank_profile') || 'V2_0');
-    return PROFILES[profile] ? profile : 'V2_0';
+    const raw = this.getTankProfileRaw();
+    const base = raw === 'V1_5' ? 'V1_5' : 'V2_0';
+    return PROFILES[base] ? base : 'V2_0';
+  }
+
+  /**
+   * The T3 (lower tank) model, extracted from the raw `tank_profile`
+   * setting. Older 1.4/1.5 hardware is always H300.
+   */
+  getT3Model() {
+    const raw = this.getTankProfileRaw();
+    if (raw === 'V1_5') return 'H300';
+    return raw === 'V2_0_H600' ? 'H600' : 'H300';
   }
 
   /**
@@ -438,6 +465,15 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const t3Percent = this.extendedData['tank_t3_percent'];
       if (typeof t3Percent === 'number') {
         this.setCapabilitySafe('measure_tank_level_t3', t3Percent);
+
+        // --- Lower tank volume (T3) -----------------------------------------
+        const t3Key = t3ProfileKey(this.getTankProfile(), this.getT3Model());
+        if (t3Key) {
+          const t3VolumeLiters = t3Volume(t3Key, t3Percent);
+          if (t3VolumeLiters !== null) {
+            this.setCapabilitySafe('measure_tank_volume_t3', t3VolumeLiters);
+          }
+        }
       }
 
       if (!this.tankValuesLogged) {

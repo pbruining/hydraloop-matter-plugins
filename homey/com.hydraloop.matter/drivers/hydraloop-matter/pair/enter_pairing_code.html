@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html style="color-scheme: light; background:#ffffff;">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      min-height: 100vh !important;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      color: #1a1a1a !important;
+      -webkit-text-size-adjust: 100%;
+    }
+    .container {
+      max-width: 480px !important;
+      width: 100% !important;
+      margin: 0 auto !important;
+      padding: 28px 24px !important;
+      text-align: center !important;
+    }
+    h1 {
+      font-size: 24px !important;
+      margin: 0 0 12px !important;
+      color: #111111 !important;
+    }
+    p {
+      font-size: 15px !important;
+      color: #333333 !important;
+      margin: 0 0 24px !important;
+      line-height: 1.6 !important;
+    }
+    p code { color: #1565c0 !important; }
+    .input-wrap {
+      background: #ffffff !important;
+      border: 2px solid #1565c0 !important;
+      border-radius: 12px !important;
+      overflow: hidden !important;
+      margin-bottom: 20px !important;
+    }
+    input[type="text"] {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      display: block !important;
+      width: 100% !important;
+      padding: 18px 16px !important;
+      font-size: 24px !important;
+      font-family: inherit !important;
+      text-align: center !important;
+      letter-spacing: 4px !important;
+      border: none !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      color: #111111 !important;
+      outline: none !important;
+    }
+    input[type="text"]::placeholder {
+      color: #555555 !important;
+      opacity: 1 !important;
+    }
+    .input-wrap:focus-within {
+      border-color: #0d47a1 !important;
+      box-shadow: 0 0 0 3px rgba(21,101,192,0.18) !important;
+    }
+    button {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      width: 100% !important;
+      padding: 16px !important;
+      font-size: 19px !important;
+      font-weight: 700 !important;
+      background: #cfe3f8 !important;
+      background-color: #cfe3f8 !important;
+      color: #0d2b4e !important;
+      border: 2px solid #1565c0 !important;
+      border-radius: 12px !important;
+      cursor: pointer !important;
+    }
+    button:active { background: #b6d4f2 !important; }
+    button:disabled { background: #e0e0e0 !important; color: #999999 !important; cursor: not-allowed !important; }
+    .status {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      font-size: 14px;
+      color: #0d47a1 !important;
+      background: #e8f1fc !important;
+      border: 1px solid #cfe3f8 !important;
+      border-radius: 10px !important;
+      line-height: 1.5 !important;
+    }
+    .status .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-right: 8px;
+      border: 2px solid #1565c0 !important;
+      border-top-color: transparent !important;
+      border-radius: 50% !important;
+      vertical-align: -2px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { color: #c62828 !important; font-size: 14px !important; margin-top: 14px !important; min-height: 20px !important; word-break: break-word !important; }
+    .hint { font-size: 13px !important; color: #555555 !important; margin-top: 18px !important; }
+    .existing {
+      background: #e8f5e9 !important;
+      border: 2px solid #2e7d32 !important;
+      border-radius: 12px !important;
+      padding: 16px !important;
+      margin-bottom: 20px !important;
+    }
+    .existing p { color: #1b5e20 !important; margin: 0 0 12px !important; }
+    .existing button { background: #c8e6c9 !important; border-color: #2e7d32 !important; color: #1b5e20 !important; }
+    .existing button:active { background: #b0dcb1 !important; }
+    .divider {
+      display: none;
+      margin: 4px 0 20px !important;
+      font-size: 13px !important;
+      color: #777777 !important;
+    }
+  </style>
+</head>
+<body style="background:#ffffff !important; color:#1a1a1a !important;">
+  <div class="container">
+    <h1 style="color:#111111 !important;">Hydraloop Pairing</h1>
+    <p style="color:#333333 !important;">Enter the 11-digit Matter pairing code from your Hydraloop.</p>
+
+    <!-- Fast path: the Hydraloop is already commissioned in the Homey fabric
+         but has no Homey device yet (one tap, no pairing code needed). -->
+    <div class="existing" id="existingBox" style="display:none;">
+      <p style="color:#1b5e20 !important; margin:0 0 12px !important;">Your Hydraloop is already connected to this Homey — no pairing code needed.</p>
+      <button id="addExistingBtn" onclick="addExisting()" style="background:#c8e6c9 !important; border-color:#2e7d32 !important; color:#1b5e20 !important;">Add existing Hydraloop</button>
+    </div>
+    <div class="divider" id="divider">or pair a new Hydraloop</div>
+
+    <div class="input-wrap" style="background:#ffffff !important; border:2px solid #1565c0 !important;">
+      <input type="text" id="pairingCode" placeholder="12345678901" autocomplete="off" spellcheck="false"
+             style="background:#ffffff !important; color:#111111 !important; font-size:24px !important; letter-spacing:4px !important; text-align:center !important;"
+             onkeydown="if(event.key==='Enter')submitCode()">
+    </div>
+    <button id="submitBtn" onclick="submitCode()" style="background:#cfe3f8 !important; color:#0d2b4e !important;">Connect</button>
+    <div class="status" id="status"></div>
+    <div class="error" id="error" style="color:#c62828 !important;"></div>
+    <div class="hint" style="color:#555555 !important;">The Hydraloop must be on the same network as the Homey.</div>
+  </div>
+  <script>
+    var existingNodeId = null;
+    var finalized = false;
+    var pollTimer = null;
+
+    function resetButton() {
+      var btn = document.getElementById('submitBtn');
+      btn.disabled = false;
+      btn.textContent = 'Connect';
+    }
+
+    function showStatus(msg) {
+      var status = document.getElementById('status');
+      status.style.display = 'block';
+      status.innerHTML = '<span class="spinner"></span>' + msg;
+      document.getElementById('error').textContent = '';
+    }
+
+    function hideStatus() {
+      document.getElementById('status').style.display = 'none';
+    }
+
+    function showError(msg) {
+      hideStatus();
+      document.getElementById('error').textContent = msg;
+      resetButton();
+      document.getElementById('addExistingBtn').disabled = false;
+    }
+
+    // Create the Homey device for a commissioned node and finish pairing.
+    // Homey.createDevice is the SDK v3 device-creation API for custom
+    // pairing views.
+    function finalize(nodeId) {
+      if (finalized || !nodeId) return;
+      finalized = true;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      showStatus('Found your Hydraloop — adding it to the Homey…');
+      Homey.createDevice({
+        name: 'Hydraloop',
+        data: { nodeId: nodeId },
+        store: { nodeId: nodeId }
+      }).then(function () {
+        Homey.done();
+      }).catch(function (err) {
+        finalized = false;
+        showError(err && err.message ? err.message : String(err));
+      });
+    }
+
+    // Reliable completion path: poll the back-end for the commissioning
+    // state. The push events below are best effort; the view keeps working
+    // even when the session cannot deliver events into it.
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(function () {
+        Homey.emit('commission_status').then(function (state) {
+          if (!state || finalized) return;
+          if (state.state === 'done' && state.nodeId) {
+            finalize(state.nodeId);
+          } else if (state.state === 'error') {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            showError(state.message || 'Commissioning failed');
+          } else if (state.state === 'working' && state.message) {
+            showStatus(state.message);
+          }
+        }).catch(function () {
+          // The pairing session is gone; stop and tell the user.
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          showError('The pairing window was closed. Please start pairing again.');
+        });
+      }, 4000);
+    }
+
+    // Best-effort push events from the back-end.
+    Homey.on('progress', function (msg) {
+      showStatus(msg);
+    });
+
+    Homey.on('commissioned', function (nodeId) {
+      finalize(nodeId);
+    });
+
+    Homey.on('error', function (message) {
+      showError(message);
+    });
+
+    function addExisting() {
+      if (!existingNodeId) return;
+      document.getElementById('addExistingBtn').disabled = true;
+      finalize(existingNodeId);
+    }
+
+    function submitCode() {
+      var code = document.getElementById('pairingCode').value.trim();
+      if (!code) {
+        showError('Please enter a pairing code');
+        return;
+      }
+      // Immediate visual feedback: disable the button and show a progress state.
+      var btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Connecting…';
+      showStatus('Looking for your Hydraloop…');
+      document.getElementById('error').textContent = '';
+
+      // The back-end acknowledges immediately ('started'); completion is
+      // tracked via the commission_status poll.
+      Homey.emit('commission', code).then(function () {
+        startPolling();
+      }).catch(function (err) {
+        showError(err && err.message ? err.message : String(err));
+      });
+    }
+
+    // On load: ask the back-end whether a Hydraloop is already commissioned
+    // without a Homey device yet (the one-tap fast path).
+    function checkExisting(retry) {
+      Homey.emit('get_existing').then(function (result) {
+        if (result && result.nodeId) {
+          existingNodeId = String(result.nodeId);
+          document.getElementById('existingBox').style.display = 'block';
+          document.getElementById('divider').style.display = 'block';
+        }
+      }).catch(function () {
+        // Session not ready yet — retry once after a short delay.
+        if (retry) setTimeout(function () { checkExisting(false); }, 2000);
+      });
+    }
+    checkExisting(true);
+  </script>
+</body>
+</html>
