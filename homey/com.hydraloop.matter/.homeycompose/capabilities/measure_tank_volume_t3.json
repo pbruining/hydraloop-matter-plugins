@@ -1,5 +1,6 @@
 {
   "type": "number",
+  "icon": "/assets/icons/generic-cube.svg",
   "title": {
     "en": "Lower tank volume",
     "nl": "Volume T3"
