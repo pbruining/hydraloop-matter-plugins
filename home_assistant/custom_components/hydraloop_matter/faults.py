@@ -2,6 +2,7 @@
 
 SEVERITIES = {1: "error", 2: "warning", 3: "silent_problem"}
 TOILET_PIPE_LEAK = 20
+T4_OVERFLOWING = 112
 DISPLAY_NAMES = {
     1: "UV lamp fault",
     2: "Water transfer to the storage tank failed",
@@ -12,6 +13,7 @@ DISPLAY_NAMES = {
     36: "Release air valve failed to open",
     47: "Transfer piping is getting clogged",
     104: "Ongoing leaking toilet/wash machine",
+    T4_OVERFLOWING: "T4 tank overflowing",
 }
 
 
@@ -44,5 +46,7 @@ def decode_fault(data):
         return None
     # The ECU classifies the toilet leak as a silent problem. Show it as a warning in Home Assistant.
     severity_label = "warning" if code == TOILET_PIPE_LEAK and severity == 3 else SEVERITIES.get(severity, severity)
+    if code == T4_OVERFLOWING:
+        severity_label = "critical"
     return {"code": code, "name": name, "display_name": DISPLAY_NAMES.get(code, name),
             "severity": severity_label}

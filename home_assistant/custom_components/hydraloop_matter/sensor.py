@@ -68,8 +68,8 @@ class ActiveFaultsSensor(FaultListSensor):
         faults = super().faults
         if faults is None:
             return None
-        priority = {"error": 0, "warning": 1}
-        return sorted(faults, key=lambda fault: (priority.get(fault["severity"], 2), fault["code"]))
+        priority = {"critical": 0, "error": 1, "warning": 2}
+        return sorted(faults, key=lambda fault: (priority.get(fault["severity"], 3), fault["code"]))
 
     @property
     def native_value(self):

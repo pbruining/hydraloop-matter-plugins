@@ -143,7 +143,7 @@ const TEMPLATE = `
         .fault-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; }
         .fault-list li { padding: 8px 10px; background: var(--panel); border-inline-start: 3px solid var(--edge);
             border-radius: 4px 8px 8px 4px; overflow-wrap: anywhere; }
-        .fault-list li[data-severity="error"] { border-color: var(--error-color, #c82b36); }
+        .fault-list li[data-severity="critical"], .fault-list li[data-severity="error"] { border-color: var(--error-color, #c82b36); }
         .fault-list li[data-severity="warning"] { border-color: var(--warning-color, #d49524); }
         .fault-list strong { margin-inline-end: 8px; }
         .alert { color: var(--error-color, #ba2731); }
@@ -189,6 +189,8 @@ const TEMPLATE = `
                     <span><span class="label">Cloud logging</span><strong class="value"></strong></span></button>
                 <button data-key="cloud_connected"><ha-icon icon="mdi:cloud-check-outline"></ha-icon>
                     <span><span class="label">Cloud connection</span><strong class="value"></strong></span></button>
+                <button data-key="bypass_mode" hidden><ha-icon icon="mdi:water-off-outline"></ha-icon>
+                    <span><span class="label">Bypass mode</span><strong class="value"></strong></span></button>
             </section>
             <button class="row" data-key="last_self_cleaning" hidden>
                 <span><strong>Recent self-cleaning</strong>
@@ -521,7 +523,7 @@ class HydraloopDashboard extends HTMLElement {
         badge.dataset.connected = Boolean(isLocal);
         badge.textContent = isLocal ? "Matter connected" : "Matter data unavailable";
 
-        for (const key of ["cleaning_status", "cloud_logging", "cloud_connected"]) update(key, value(key));
+        for (const key of ["cleaning_status", "cloud_logging", "cloud_connected", "bypass_mode"]) update(key, value(key));
 
         const lastSelfCleaning = state("last_self_cleaning");
         const cleaningAge = Date.now() - Date.parse(lastSelfCleaning?.state);
@@ -587,7 +589,7 @@ class HydraloopDashboard extends HTMLElement {
         let icon = "mdi:help-circle-outline";
         if (known) icon = active ? "mdi:alert-circle-outline" : "mdi:check-circle-outline";
         button.querySelector("ha-icon").setAttribute("icon", icon);
-        button.classList.toggle("alert", active && faults.some(({severity}) => severity === "error"));
+        button.classList.toggle("alert", active && faults.some(({severity}) => severity === "critical" || severity === "error"));
         const list = this.shadowRoot.querySelector(".fault-list");
         list.hidden = !active;
         if (faultState !== this.previousFaultState) {

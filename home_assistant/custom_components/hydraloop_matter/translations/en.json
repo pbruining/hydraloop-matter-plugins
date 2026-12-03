@@ -32,7 +32,10 @@
       "cloud_logging_endpoint_ram": {"name": "Cloud logging endpoint RAM"}
     },
     "binary_sensor": {"cloud_connected": {"name": "Cloud connected"}},
-    "switch": {"cloud_logging": {"name": "Cloud logging"}},
+    "switch": {
+      "cloud_logging": {"name": "Cloud logging"},
+      "bypass_mode": {"name": "Bypass mode"}
+    },
     "button": {
       "empty_cleaning_tanks": {"name": "Empty cleaning tanks"},
       "empty_reusable_water_tank": {"name": "Empty reusable water tank"}

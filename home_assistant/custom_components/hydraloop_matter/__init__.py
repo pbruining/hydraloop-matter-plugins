@@ -27,12 +27,14 @@ RECYCLED_WATER = 0xFFF1FC07
 RECYCLED_WATER_PATH = f"1/{RECYCLED_WATER}/0"
 CLOUD = 0x0006
 CLOUD_PATH = f"3/{CLOUD}/0"
+ON_OFF = CLOUD
+BYPASS_DEVICE_TYPE = 0xFFF10004
 VALVE = 0x0081
 VALVE_STATE = 4
 
 
 async def async_setup(hass, config):
-    scripts = {"tank-details.js": "1.3.1", "dashboard.js": "1.8.0"}
+    scripts = {"tank-details.js": "1.3.1", "dashboard.js": "1.9.0"}
     await hass.http.async_register_static_paths([
         StaticPathConfig(f"/{DOMAIN}/{script}", str(Path(__file__).with_name(script)), True)
         for script in scripts
@@ -71,8 +73,8 @@ class HydraloopCoordinator(DataUpdateCoordinator):
             self.identifier = get_node_device_identifier(client.server_info, self.node_id)
             async with asyncio.timeout(20):
                 data = await client.read_attribute(self.node_id, [
-                    "*/29/1", f"*/{TANK}/0", f"*/{PROCESS_TANKS}/*", FAULT_PATH,
-                    f"1/{CLEANING}/*", f"1/{DIAGNOSTICS}/*", CLOUD_PATH,
+                    "*/29/0", "*/29/1", f"*/{TANK}/0", f"*/{PROCESS_TANKS}/*", FAULT_PATH,
+                    f"1/{CLEANING}/*", f"1/{DIAGNOSTICS}/*", f"*/{ON_OFF}/0",
                     RECYCLED_WATER_PATH, f"*/{VALVE}/{VALVE_STATE}",
                 ])
         except Exception as err:

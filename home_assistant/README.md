@@ -50,12 +50,13 @@ The tank gauges show **Cleaning tanks** (T1 and T2 combined) and **Reusable wate
 | 36 | Release air valve stuck closed on either installed side | warning |
 | 47 | Transfer piping getting clogged on either installed side | warning |
 | 104 | Ongoing leaking toilet/wash machine | error |
+| 112 | T4 tank overflowing | critical |
 
-The Hydraloop dashboard shows these alarms under **System health** when active. The native Matter water leak entity remains available for automations that use the general distribution leak alarm. The plugin removes its previous UV, transfer and duplicate leak binary sensors on upgrade. Update automations that used those three plugin entities to use **Fault changed**, **Active faults** or the native moisture entity.
+The Hydraloop dashboard shows these alarms under **System health** when active. T4 overflow appears first and raises a persistent Home Assistant notification as soon as the critical Matter event arrives. The notification stays visible until dismissed, including after a brief overflow clears. The native Matter water leak entity remains available for automations that use the general distribution leak alarm. The plugin removes its previous UV, transfer and duplicate leak binary sensors on upgrade. Update automations that used those three plugin entities to use **Fault changed**, **Active faults** or the native moisture entity.
 
 ## Daily use on the ECU device page
 
-Open **Settings > Devices & services > Devices** and select **Hydraloop** followed by the ECU serial number. **Controls** contains the Cloud logging switch and the tank drain buttons on supported ECU firmware. **Sensors** shows cleaning status, tank levels and active faults. **Events** shows the most recent fault transition. **Diagnostic** includes the fault count and actual cloud connection state. The linked **Matter** device provides pairing and setup information and the native water leak sensor.
+Open **Settings > Devices & services > Devices** and select **Hydraloop** followed by the ECU serial number. **Controls** contains the Cloud logging and Bypass mode switches and the tank drain buttons on supported ECU firmware. **Sensors** shows cleaning status, tank levels and active faults. **Events** shows the most recent fault transition. **Diagnostic** includes the fault count and actual cloud connection state. The linked **Matter** device provides pairing and setup information and the native water leak sensor.
 
 On the test PC the serial-numbered device also has a Home Assistant Template sensor called **Last fault change**. It shows a change such as “Raised · UV lamp fault”. Select the sensor to open its text history. Its own history starts when the helper is created. The existing **Fault changed** event retains its earlier records and remains the source for automations.
 
@@ -77,6 +78,8 @@ The ECU holds the last T2 sample taken after release air, T1 waste, or transfer 
 T1 and T2 report percent of configured full height. T3 reports percent of usable volume. All three use Water Tank Level Monitoring. H600 side-B tanks now use endpoints 7 and 8 and retain their existing Home Assistant plugin entity IDs.
 
 **Empty cleaning tanks** drains T1 and T2, cycling through both sides on H600. **Empty reusable water tank** drains T3. The Hydraloop card asks for confirmation before starting either cycle. The ECU closes each drain when its waste cycle finishes. These controls use the standard Matter Water Valve device type and Valve Configuration and Control cluster. The native Matter valve's **Close** control can stop a cycle. On a paired ECU, re-interview the Matter node after updating the firmware, then reload the Hydraloop integration.
+
+**Bypass mode** starts the ECU’s existing timed bypass through standard Matter On/Off commands. Turn the switch off to cancel it early. The ECU automatically clears the request after up to six hours. The switch is available on the Hydraloop device page and dashboard after re-interviewing the Matter node and reloading the integration.
 
 The controller also exposes cleaning status and cloud connection diagnostics. Connection phase codes are 0 (never attempted), 1 (connecting), 2 (connected), 3 (failed) and 4 (cancelled). Attempt timestamps are milliseconds since ECU boot. The cloud logging switch sends standard On or Off commands to endpoint 3 and reads back both the OnOff state and saved permission.
 
