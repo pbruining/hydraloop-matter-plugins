@@ -28,7 +28,8 @@
       "title": {
         "en": "Upper tank volume",
         "nl": "Volume T1/T2"
-      }
+      },
+      "icon": "/assets/icons/tank-t1t2.svg"
     },
     "measure_tank_volume_t3": {
       "decimals": 1

@@ -1,6 +1,6 @@
 {
   "type": "number",
-  "icon": "/assets/icons/aquarium.svg",
+  "icon": "/assets/icons/tank-t1t2.svg",
   "title": {
     "en": "Upper tank level",
     "nl": "Niveau T1/T2"

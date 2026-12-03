@@ -166,7 +166,8 @@
           "title": {
             "en": "Upper tank volume",
             "nl": "Volume T1/T2"
-          }
+          },
+          "icon": "/assets/icons/tank-t1t2.svg"
         },
         "measure_tank_volume_t3": {
           "decimals": 1
@@ -238,7 +239,7 @@
   "capabilities": {
     "measure_tank_level": {
       "type": "number",
-      "icon": "/assets/icons/aquarium.svg",
+      "icon": "/assets/icons/tank-t1t2.svg",
       "title": {
         "en": "Upper tank level",
         "nl": "Niveau T1/T2"
@@ -261,7 +262,7 @@
     },
     "measure_tank_level_t3": {
       "type": "number",
-      "icon": "/assets/icons/aquarium.svg",
+      "icon": "/assets/icons/tank-t3.svg",
       "title": {
         "en": "Lower tank level",
         "nl": "Niveau T3"
@@ -284,7 +285,7 @@
     },
     "measure_tank_volume_t3": {
       "type": "number",
-      "icon": "/assets/icons/generic-cube.svg",
+      "icon": "/assets/icons/tank-t3.svg",
       "title": {
         "en": "Lower tank volume",
         "nl": "Volume T3"

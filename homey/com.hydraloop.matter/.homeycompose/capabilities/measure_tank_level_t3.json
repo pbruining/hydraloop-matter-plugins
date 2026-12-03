@@ -1,6 +1,6 @@
 {
   "type": "number",
-  "icon": "/assets/icons/aquarium.svg",
+  "icon": "/assets/icons/tank-t3.svg",
   "title": {
     "en": "Lower tank level",
     "nl": "Niveau T3"
