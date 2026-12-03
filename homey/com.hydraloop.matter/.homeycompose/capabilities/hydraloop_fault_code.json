@@ -1,5 +1,6 @@
 {
   "type": "number",
+  "icon": "/assets/icons/warning.svg",
   "title": {
     "en": "Fault code",
     "nl": "Storingscode"

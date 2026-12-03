@@ -656,17 +656,37 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   /**
+   * Effective severity of a decoded fault, mirroring the display rules of
+   * the HA integration: the ECU classifies a toilet leak (20) as a silent
+   * problem, but it is shown as a warning; a T4 overflow (112) is always
+   * critical. The rank orders faults most-severe first (0 = critical,
+   * 1 = error, 2 = warning, 3 = silent problem, 4 = unknown).
+   *
+   * @param {{code: number, name: string, severity: number|null}} fault
+   * @returns {{label: string, rank: number}}
+   */
+  faultSeverityInfo(fault) {
+    if (fault.code === FAULT_CODES.t4Overflowing) return { label: 'critical', rank: 0 };
+    if (fault.code === FAULT_CODES.toiletLeak && fault.severity === FAULT_SEVERITIES.silentProblem) {
+      return { label: 'warning', rank: FAULT_SEVERITIES.warning };
+    }
+    const severity = typeof fault.severity === 'number' ? fault.severity : null;
+    const label = severity !== null ? FAULT_SEVERITY_LABELS[severity] || String(severity) : 'unknown';
+    return { label, rank: severity !== null ? severity : 4 };
+  }
+
+  /**
    * The representative active fault for the fault code/message
-   * capabilities: most severe first (error > warning > silent problem),
-   * then lowest code — the same order as the HA integration's fault
-   * summary.
+   * capabilities: most severe first (critical > error > warning > silent
+   * problem), then lowest code — the same order as the HA integration's
+   * fault summary.
    *
    * @param {Array<{code: number, name: string, severity: number|null}>|null} faults
    * @returns {{code: number, name: string, severity: number|null}|null}
    */
   primaryFault(faults) {
     if (!Array.isArray(faults) || faults.length === 0) return null;
-    const rank = (fault) => (typeof fault.severity === 'number' ? fault.severity : 4);
+    const rank = (fault) => this.faultSeverityInfo(fault).rank;
     return faults.slice().sort((a, b) => rank(a) - rank(b) || a.code - b.code)[0];
   }
 
@@ -963,7 +983,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       ? faults.map((f) => ({
           code: f.code,
           name: f.name,
-          severity: f.severity !== null ? FAULT_SEVERITY_LABELS[f.severity] || String(f.severity) : 'unknown',
+          severity: this.faultSeverityInfo(f).label,
         }))
       : [];
 
@@ -1309,8 +1329,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
 
   fireFaultTrigger(eventType, code, fault) {
     const name = fault && fault.name ? fault.name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`;
-    const severity =
-      fault && fault.severity !== null ? FAULT_SEVERITY_LABELS[fault.severity] || String(fault.severity) : 'unknown';
+    const severity = fault ? this.faultSeverityInfo(fault).label : 'unknown';
 
     if (eventType === 'raised') {
       this.error(`Hydraloop fault raised: ${code} (${name}, severity ${severity})`);
