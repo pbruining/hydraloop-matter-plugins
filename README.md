@@ -280,6 +280,10 @@ file). No server, installation, or build step is required.
   firmware flashing) only works in that position; move the switch back to the
   ATmega side when you are done. 2.x ECUs have a single ESP32 and no switch.
 
+The ECU's USB-serial bridge needs the [Silicon Labs USB-to-UART Bridge VCP
+driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
+on macOS and Windows.
+
 ### Use the console
 
 1. Open `console/index.html` in Chrome or Edge and select **Connect**.
