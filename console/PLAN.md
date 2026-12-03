@@ -1,6 +1,17 @@
 # USB Serial Console (standalone) — plan
 
-**Status: prepared (research only, not implemented) — 2026-12-03**
+**Status: v1 BUILT — 2026-12-03 → `console/index.html` (single self-contained
+page, verified in a headless Chromium run with a scripted fake Web Serial port:
+connect, streaming decode, CR-terminated command write, port-loss detection,
+gesture-less reconnect at 115200, manual close — all green, no console errors).**
+
+Decisions taken on the open questions (defaults, 2026-12-03):
+1. Scope: as specced — console + Reset button (firmware flash out of scope).
+2. Single self-contained `index.html` (works from `file://`, no build step).
+3. Port picker stays **generic** (no CP2102 pre-filter) — the user picks the port.
+4. Not yet documented in the top-level repo README (internal tooling folder).
+5. Reset button included, gated off on Chrome-on-macOS, with an
+   explanatory tooltip.
 
 A standalone, self-contained website that opens the USB serial console of a
 Hydraloop ECU directly in the browser — the local ("hub") half of what the
@@ -76,13 +87,11 @@ Consequences for "standalone":
 ## 2. Hydraloop ECU specifics (from the HDM implementation + project memory)
 
 - **Console parameters: 115200 baud, 8N1, no flow control**
-  (`BAUD_RATE = 115200` in `usb-serial.types.ts`, verified on the real ECU
-  in HDM-75).
+  (`BAUD_RATE = 115200` in `usb-serial.types.ts`, verified on the real ECU).
 - **USB bridge on the ECU: CP2102** (Silicon Labs, USB-IF vendor id `0x10C4`).
   The bridge wires **RTS to the ESP chip's EN pin** through auto-reset
-  circuitry, so pulsing RTS (hold ~100 ms, like esptool) resets the chip
-  (HDM-81).
-  - **Caveat (HDM-86):** DTR/RTS control signals via Web Serial do **not
+  circuitry, so pulsing RTS (hold ~100 ms, like esptool) resets the chip.
+  - **Caveat:** DTR/RTS control signals via Web Serial do **not
     work in Chrome on macOS**. The HDM tab therefore gates the Reset/Firmware
     buttons behind a flag on that platform. A standalone Reset button must
     carry the same caveat (or be hidden there).
@@ -94,7 +103,7 @@ Consequences for "standalone":
 - **Only one client can hold the serial port.** If the HDM USB Connect tab
   (or any other serial tool) has the ECU open, this page cannot open it
   (and vice versa). Worth a line in the page footer / this README.
-- **Reconnect behaviour (HDM-80 pattern):** after the first
+- **Reconnect behaviour:** after the first
   `requestPort()` the port stays *granted* to the site. Loss detection =
   the read stream ends (cable pulled, ECU reset). Recovery = no new user
   gesture: watch `connect`/`disconnect` events, poll `getPorts()` every
@@ -128,8 +137,8 @@ A single self-contained static page, no framework, no build step:
 6. **Close** button — stop the read loop, close the port (idempotent,
    best-effort teardown like `WebUsbSerialPort.release`).
 7. **"Reset ECU"** (RTS pulse via `setSignals`, 100 ms hold) — optional;
-   hidden or disabled on macOS/Chrome where `setSignals` is unavailable
-   (HDM-86 behaviour), with a tooltip explaining why.
+   hidden or disabled on macOS/Chrome where `setSignals` is
+   unavailable, with a tooltip explaining why.
 8. **Hint banner** — when connected but no data arrives, hint about the 1.x
    physical ESP switch (and the general "only one client may hold the port").
 
@@ -137,14 +146,14 @@ A single self-contained static page, no framework, no build step:
 
 - HDM hub/viewer streaming, sessions, history persistence (that is the HDM
   backend, not this page).
-- Firmware flashing (HDM-82 ROM protocol: exclusive port ownership, esptool
+- Firmware flashing (ROM protocol: exclusive port ownership, esptool
   entry, MD5 validation, branch derivation) — much larger, and needs the
   main-server firmware source; revisit separately if ever wanted standalone.
 - Auth/permissions (local page, local device).
 
 ## 4. Reference implementation (patterns to port, not copy)
 
-From the HydraloopServer repo (the HDM USB Connect feature, HDM-71..86):
+From the HydraloopServer repo (the HDM USB Connect feature):
 
 - `device-manager/frontend/src/app/usb-connect/web-usb-serial.service.ts`
   — port lifecycle, read loop, line extraction, reconnect helpers

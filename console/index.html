@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Hydraloop USB Serial Console</title>
+<style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        background: #0d1117;
+        color: #e6edf3;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 14px;
+    }
+
+    header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 10px 16px;
+        border-bottom: 1px solid #21262d;
+        flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+
+    .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        border: 1px solid #30363d;
+        color: #e6edf3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+    .status .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .status.st-disconnected { color: #8b949e; }
+    .status.st-disconnected .dot { background: #484f58; }
+    .status.st-connecting { color: #d29922; }
+    .status.st-connecting .dot { background: #d29922; }
+    .status.st-connected { color: #3fb950; }
+    .status.st-connected .dot { background: #3fb950; }
+    .status.st-reconnecting { color: #d29922; }
+    .status.st-reconnecting .dot { background: #d29922; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: .3; } }
+
+    .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+        background: #21262d;
+        border: 1px solid #30363d;
+        color: #e6edf3;
+        border-radius: 6px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-family: inherit;
+        cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #30363d; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: #238636; border-color: #238636; }
+    button.primary:hover:not(:disabled) { background: #2ea043; }
+    button.danger { background: #21262d; border-color: #f8514966; color: #f0f6fc; }
+    button.danger:hover:not(:disabled) { background: #3d1a1a; }
+
+    .banner {
+        padding: 8px 16px;
+        font-size: 13px;
+        cursor: pointer;
+        border-bottom: 1px solid #21262d;
+    }
+    .banner.hint { background: rgba(88, 166, 255, .10); color: #a5c8ff; }
+    .banner.warn { background: rgba(210, 153, 34, .12); color: #e3b341; }
+    .banner.error { background: rgba(248, 81, 73, .12); color: #f0a3a0; }
+
+    main {
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    #terminal {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px 16px 24px;
+        font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+        line-height: 1.55;
+    }
+    .entry { display: flex; gap: 10px; white-space: pre-wrap; word-break: break-word; }
+    .entry .time { color: #6e7681; flex: none; }
+    .entry .dir { flex: none; width: 3.5ch; font-weight: 600; }
+    .entry.rx .dir { color: #3fb950; }
+    .entry.tx .dir { color: #58a6ff; }
+    .entry.sys .dir { color: #d29922; }
+    .entry.sys .line { color: #d29922; font-style: italic; }
+
+    .empty { color: #8b949e; max-width: 64ch; line-height: 1.7; }
+    .empty b { color: #c9d1d9; font-weight: 600; }
+
+    #jumpBottom {
+        position: absolute;
+        right: 16px;
+        bottom: 12px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        padding: 0;
+        line-height: 1;
+        font-size: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+    }
+
+    .commandbar {
+        display: flex;
+        gap: 8px;
+        padding: 10px 16px;
+        border-top: 1px solid #21262d;
+    }
+    #command {
+        flex: 1;
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+        color: #e6edf3;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+        padding: 8px 12px;
+    }
+    #command:focus { outline: none; border-color: #58a6ff; }
+    #command:disabled { opacity: .5; }
+
+    .info {
+        padding: 6px 16px 10px;
+        font-size: 12px;
+        color: #6e7681;
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Hydraloop USB Serial Console</h1>
+    <span class="status st-disconnected" id="status">
+        <span class="dot"></span><span id="statusText">Not connected</span>
+    </span>
+    <div class="actions">
+        <button id="connect" class="primary">Connect</button>
+        <button id="close" class="danger" hidden>Close</button>
+        <button id="reset" hidden>Reset ECU</button>
+    </div>
+</header>
+
+<div id="banner" class="banner hint" hidden></div>
+
+<main>
+    <div id="terminal">
+        <div class="empty" id="emptyState">
+            <b>Waiting for data from the ECU…</b><br>
+            If nothing appears: on a <b>1.x ECU</b> the physical switch on the ECU
+            itself must be in the <b>ESP</b> position (2.x and PTU have no switch).
+            Also make sure no other program (for example the HDM USB Connect tab)
+            has the port open — the ECU allows one client at a time.
+        </div>
+    </div>
+    <button id="jumpBottom" title="Scroll to the latest line" hidden>&darr;</button>
+</main>
+
+<div class="commandbar">
+    <input id="command" type="text" maxlength="4096" autocomplete="off" spellcheck="false"
+           placeholder="Send a command to the ECU (Enter sends, CR-terminated)…">
+    <button id="send">Send</button>
+</div>
+
+<div class="info">115200 baud · 8N1 · Web Serial API (Chromium: Chrome/Edge) · self-contained page, no server needed</div>
+
+<script>
+'use strict';
+
+/*
+ * Hydraloop USB Serial Console — standalone.
+ *
+ * Opens the ECU's USB serial console directly in the browser via the Web
+ * Serial API (no backend, no accounts). The port behaviour and constants
+ * mirror the proven HDM "USB Connect" hub implementation:
+ *   - 115200 baud, 8N1, no flow control
+ *   - CR-terminated commands
+ *   - line split on \n, trailing \r stripped, empty lines skipped
+ *   - reconnect without a new user gesture after the first port picker
+ *   - reset pulse: RTS asserted 100 ms (CP2102 auto-reset drives EN low),
+ *     DTR/IO0 untouched
+ *
+ * One self-contained file so it can run from file:// (a secure context
+ * per the Secure Contexts spec) or any static host.
+ */
+
+/* ---- constants (mirroring the HDM usb-serial.types) ---- */
+const BAUD_RATE = 115200;           // console baud rate (verified on the ECU)
+const MAX_ENTRIES = 5000;           // terminal line cap (newest kept)
+const RECONNECT_POLL_MS = 2000;     // reconnect polling interval
+const RESET_HOLD_MS = 100;          // RTS hold (esptool default_reset delay)
+const SCROLL_NEAR_BOTTOM_PX = 40;
+
+/* ---- dom ---- */
+const statusEl = document.getElementById('status');
+const statusText = document.getElementById('statusText');
+const banner = document.getElementById('banner');
+const terminal = document.getElementById('terminal');
+const emptyState = document.getElementById('emptyState');
+const jumpBtn = document.getElementById('jumpBottom');
+const connectBtn = document.getElementById('connect');
+const closeBtn = document.getElementById('close');
+const resetBtn = document.getElementById('reset');
+const commandInput = document.getElementById('command');
+const sendBtn = document.getElementById('send');
+
+/* ---- state ---- */
+let state = 'disconnected';   // disconnected | connecting | connected | reconnecting
+let port = null;              // the open SerialPort wrapper (null while not connected)
+let lastInfo = null;          // identity of the last opened port (reconnect target)
+let decoder = new TextDecoder();
+let lineBuffer = '';
+let generation = 0;           // read-loop generation (superseded loops stop quietly)
+let closing = false;          // intentional close: the read loop stays silent
+let opening = false;          // an open is in progress (reconnect re-entry guard)
+let pollTimer = null;         // reconnect polling interval
+let entryCount = 0;
+let atBottom = true;
+let connectedSince = null;
+let bannerTimer = null;
+let portEventsBound = false;
+
+/* The Web Serial DTR/RTS control signals do not work in Chrome on macOS,
+   so the reset pulse cannot be delivered there (same gate as the HDM
+   USB Connect tab). */
+const ua = navigator.userAgent || '';
+const isChromium = /Chrome|Chromium|Edg/.test(ua);
+const isMac = /Macintosh|Mac OS X|MacPPC/.test(ua);
+const resetBlockedMacChromium = isMac && isChromium;
+
+/* ------------------------------------------------------------------ */
+/* Port wrapper (the WebUsbSerialPort shape of the HDM implementation) */
+/* ------------------------------------------------------------------ */
+
+class SerialPort {
+
+    constructor(raw) {
+        this.raw = raw;
+        this.reader = undefined;
+        this.writer = undefined;
+        this.opened = false;
+    }
+
+    /** Port identity ({usbVendorId, usbProductId, serialNumber, ...}) or null. */
+    getInfo() {
+        try {
+            return this.raw.getInfo();
+        } catch (e) {
+            return null;
+        }
+    }
+
+    isOpen() {
+        return this.opened;
+    }
+
+    /** Open at the given baud rate (8N1, no flow control). A re-open of an
+        already-open port tears it down first (the Web Serial spec rejects
+        open() on an open port). */
+    async open(baudRate) {
+        if (this.opened) {
+            await this.release();
+        }
+        await this.raw.open({
+            baudRate: baudRate,
+            dataBits: 8,
+            stopBits: 1,
+            parity: 'none',
+            flowControl: 'none'
+        });
+        this.reader = this.raw.readable.getReader();
+        this.writer = this.raw.writable.getWriter();
+        this.opened = true;
+    }
+
+    async write(bytes) {
+        if (!this.opened || !this.writer) {
+            throw new Error('Serial port is not open');
+        }
+        await this.writer.write(bytes);
+    }
+
+    /**
+     * Set the modem control lines. The Web Serial spec renamed
+     * setControlSignals() to setSignals(); current Chromium only exposes the
+     * new name, so probe both.
+     */
+    async setSignals(signals) {
+        if (!this.opened) {
+            throw new Error('Serial port is not open');
+        }
+        const fn = (typeof this.raw.setSignals === 'function')
+            ? this.raw.setSignals.bind(this.raw)
+            : (typeof this.raw.setControlSignals === 'function')
+                ? this.raw.setControlSignals.bind(this.raw)
+                : null;
+        if (!fn) {
+            throw new Error('This serial port does not support control signals');
+        }
+        await fn(signals);
+    }
+
+    /** Read a chunk; never throws — an empty array means the stream ended
+        (port closed or device removed). */
+    async readBytes() {
+        if (!this.opened || !this.reader) {
+            return new Uint8Array(0);
+        }
+        try {
+            const {value, done} = await this.reader.read();
+            return done ? new Uint8Array(0) : value;
+        } catch (e) {
+            return new Uint8Array(0);
+        }
+    }
+
+    async close() {
+        await this.release();
+    }
+
+    /** Release the port and the reader/writer locks (idempotent,
+        best-effort). */
+    async release() {
+        if (!this.opened) {
+            return;
+        }
+        this.opened = false;
+        try {
+            await this.reader?.cancel();
+        } catch (e) { /* the port is already gone */ }
+        try {
+            this.writer?.releaseLock();
+        } catch (e) { /* the port is already gone */ }
+        this.reader = undefined;
+        this.writer = undefined;
+        try {
+            await this.raw.close();
+        } catch (e) { /* the port is already released */ }
+    }
+
+}
+
+/* ------------------------------------------------------------------ */
+/* Core                                                                */
+/* ------------------------------------------------------------------ */
+
+function isSupported() {
+    return typeof navigator !== 'undefined' && !!navigator.serial;
+}
+
+/** The user-gesture port picker. Resolves null when the user cancels. */
+async function requestPort() {
+    let raw;
+    try {
+        raw = await navigator.serial.requestPort();
+    } catch (e) {
+        if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+            return null;
+        }
+        throw e;
+    }
+    return new SerialPort(raw);
+}
+
+/**
+ * Open a picked/given port at the console baud rate and start the read
+ * loop. Stops any reconnect polling (a successful open ends it).
+ */
+async function openPort(portObj) {
+    closing = false;
+    stopReconnectPolling();
+    if (port) {
+        // Defensive: an already-open port (e.g. a manual switch) is
+        // torn down first.
+        closing = true;
+        generation++;
+        const old = port;
+        port = null;
+        try { await old.close(); } catch (e) { /* best-effort */ }
+        closing = false;
+    }
+    await portObj.open(BAUD_RATE);
+    port = portObj;
+    lastInfo = port.getInfo();
+    decoder = new TextDecoder();
+    lineBuffer = '';
+    connectedSince = new Date().toLocaleTimeString('en-GB', {hour12: false});
+    setState('connected');
+    // A (re)open always starts a fresh read loop — a stale loop of a
+    // closed port may still be draining its stream; it sees the bumped
+    // generation and stops without touching the new port.
+    generation++;
+    readLoop().catch(e => { /* readLoop is defensive; nothing to do */ });
+}
+
+/**
+ * The console read loop: read chunks, decode (streaming) and emit
+ * newline-split lines. Runs until the port is closed or lost.
+ */
+async function readLoop() {
+    const gen = generation;
+    try {
+        while (port && port.isOpen() && gen === generation) {
+            const bytes = await port.readBytes();
+            if (gen !== generation) {
+                break;
+            }
+            if (bytes.length === 0) {
+                // Stream ended: intentional close (silent) or the device
+                // left the bus (report and reconnect).
+                if (!closing) {
+                    onPortLost();
+                }
+                break;
+            }
+            lineBuffer += decoder.decode(bytes, {stream: true});
+            extractLines();
+        }
+    } catch (e) {
+        if (gen === generation && !closing) {
+            onPortLost();
+        }
+    }
+}
+
+/** Split the line buffer on newlines and emit the complete lines
+    (trailing \r stripped, empty lines skipped). */
+function extractLines() {
+    while (true) {
+        const index = lineBuffer.indexOf('\n');
+        if (index < 0) {
+            break;
+        }
+        let line = lineBuffer.slice(0, index);
+        lineBuffer = lineBuffer.slice(index + 1);
+        if (line.endsWith('\r')) {
+            line = line.slice(0, -1);
+        }
+        if (line.length > 0) {
+            addEntry('rx', line);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Reconnect (no new user gesture needed after the first requestPort)   */
+/* ------------------------------------------------------------------ */
+
+function startReconnectPolling() {
+    stopReconnectPolling();
+    pollTimer = setInterval(() => {
+        tryReconnect().catch(e => { /* keep polling */ });
+    }, RECONNECT_POLL_MS);
+    bindPortEvents();
+}
+
+function stopReconnectPolling() {
+    if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
+}
+
+/** Find a granted port with the identity of the last opened port
+    (vendor + product must match; serial number when both sides report
+    one). Null when nothing matches. */
+async function findGrantedPort(info) {
+    const serial = navigator.serial;
+    if (!serial || typeof serial.getPorts !== 'function') {
+        return null;
+    }
+    if (!info || info.usbVendorId == null || info.usbProductId == null) {
+        return null;
+    }
+    let granted;
+    try {
+        granted = await serial.getPorts();
+    } catch (e) {
+        return null;
+    }
+    for (const raw of granted) {
+        let candidate;
+        try {
+            candidate = raw.getInfo();
+        } catch (e) {
+            continue;
+        }
+        if (!candidate
+            || candidate.usbVendorId !== info.usbVendorId
+            || candidate.usbProductId !== info.usbProductId) {
+            continue;
+        }
+        if (info.serialNumber && candidate.serialNumber
+            && info.serialNumber !== candidate.serialNumber) {
+            continue;
+        }
+        return new SerialPort(raw);
+    }
+    return null;
+}
+
+async function tryReconnect() {
+    if (opening || state !== 'reconnecting' || port || !lastInfo) {
+        return;
+    }
+    const granted = await findGrantedPort(lastInfo);
+    if (!granted) {
+        return;
+    }
+    opening = true;
+    try {
+        await openPort(granted);
+        addEntry('sys', 'Reconnected to the ECU.');
+    } catch (e) {
+        // Port busy (another client) or a transient failure — the next
+        // poll retries.
+    } finally {
+        opening = false;
+    }
+}
+
+/** Register the navigator.serial connect/disconnect listeners once. The
+    'connect' event is the fast path of a re-enumeration (ECU reset,
+    cable re-plug): the port object is new, so open it directly. */
+function bindPortEvents() {
+    const serial = navigator.serial;
+    if (!serial || typeof serial.addEventListener !== 'function' || portEventsBound) {
+        return;
+    }
+    portEventsBound = true;
+    serial.addEventListener('connect', (event) => {
+        if (state !== 'reconnecting' || opening || !lastInfo || port) {
+            return;
+        }
+        const raw = event.target;
+        let info;
+        try {
+            info = raw.getInfo();
+        } catch (e) {
+            return;
+        }
+        if (!info
+            || info.usbVendorId !== lastInfo.usbVendorId
+            || info.usbProductId !== lastInfo.usbProductId) {
+            return;
+        }
+        if (lastInfo.serialNumber && info.serialNumber
+            && lastInfo.serialNumber !== info.serialNumber) {
+            return;
+        }
+        opening = true;
+        openPort(new SerialPort(raw))
+            .then(() => addEntry('sys', 'Reconnected to the ECU.'))
+            .catch(e => { /* keep polling */ })
+            .finally(() => { opening = false; });
+    });
+    // The 'disconnect' event is not needed explicitly: the read stream
+    // ends (or errors) when the device leaves the bus, which drives
+    // onPortLost().
+}
+
+/* ------------------------------------------------------------------ */
+/* State / port-loss handling                                          */
+/* ------------------------------------------------------------------ */
+
+/** The read stream ended on its own (cable pulled, ECU reset, the port
+    was taken over). Idempotent. Starts the gesture-less reconnect. */
+function onPortLost() {
+    if (!port) {
+        return;
+    }
+    const info = lastInfo;
+    generation++;
+    const old = port;
+    port = null;
+    lastInfo = info;
+    old.opened = false;
+    old.reader = undefined;
+    old.writer = undefined;
+    try { old.close().catch(() => {}); } catch (e) { /* best-effort */ }
+    startReconnectPolling();
+    setState('reconnecting');
+    addEntry('sys', 'Port lost (device unplugged or reset) — waiting for the ECU to come back…');
+}
+
+async function closeConnection() {
+    closing = true;
+    generation++;
+    stopReconnectPolling();
+    const old = port;
+    port = null;
+    lastInfo = null;
+    if (old) {
+        try { await old.close(); } catch (e) { /* best-effort */ }
+    }
+    setState('disconnected');
+    addEntry('sys', 'Connection closed.');
+}
+
+function setState(s) {
+    state = s;
+    statusEl.className = 'status st-' + s;
+    statusText.textContent = statusTextFor(s);
+    updateControls();
+}
+
+function statusTextFor(s) {
+    if (s === 'disconnected') {
+        return 'Not connected';
+    }
+    if (s === 'connecting') {
+        return 'Connecting…';
+    }
+    if (s === 'connected') {
+        return port && lastInfo
+            ? 'Connected · ' + fmtId(lastInfo) + ' · since ' + connectedSince
+            : 'Connected';
+    }
+    if (s === 'reconnecting') {
+        return 'Port lost — reconnecting automatically…';
+    }
+    return s;
+}
+
+function fmtHex(n) {
+    return n == null ? '?' : '0x' + (n >>> 0).toString(16).toUpperCase().padStart(4, '0');
+}
+
+function fmtId(info) {
+    const parts = ['VID ' + fmtHex(info.usbVendorId), 'PID ' + fmtHex(info.usbProductId)];
+    if (info.serialNumber) {
+        parts.push('S/N ' + info.serialNumber);
+    }
+    return parts.join(' · ');
+}
+
+function signalsSupported(p) {
+    return typeof p.raw.setSignals === 'function'
+        || typeof p.raw.setControlSignals === 'function';
+}
+
+function updateControls() {
+    connectBtn.hidden = state === 'connected';
+    connectBtn.disabled = state === 'connecting' || !isSupported();
+    closeBtn.hidden = !(state === 'connected' || state === 'reconnecting');
+    const showReset = state === 'connected' && port && port.isOpen();
+    resetBtn.hidden = !showReset;
+    if (showReset) {
+        if (resetBlockedMacChromium) {
+            resetBtn.disabled = true;
+            resetBtn.title = 'Not available in Chrome on macOS: the DTR/RTS control signals of the Web Serial API do not work there. Reset the ECU by power cycling it instead.';
+        } else {
+            resetBtn.disabled = !signalsSupported(port);
+            resetBtn.title = resetBtn.disabled
+                ? 'This port does not support control signals.'
+                : 'Pulse RTS (~100 ms) to reboot the ECU into its running firmware (DTR/IO0 untouched).';
+        }
+    }
+    const canWrite = state === 'connected' && port && port.isOpen();
+    commandInput.disabled = !canWrite;
+    sendBtn.disabled = !canWrite || commandInput.value.length === 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Actions                                                             */
+/* ------------------------------------------------------------------ */
+
+async function connect() {
+    if (!isSupported() || opening) {
+        return;
+    }
+    setState('connecting');
+    let picked;
+    try {
+        picked = await requestPort();
+    } catch (e) {
+        setState(port ? 'connected' : 'disconnected');
+        showBanner('Port picker failed: ' + (e.message || e), 'error');
+        return;
+    }
+    if (!picked) {
+        setState('disconnected');
+        return;
+    }
+    try {
+        await openPort(picked);
+        addEntry('sys', 'Connected to ' + fmtId(lastInfo) + '.');
+    } catch (e) {
+        setState('disconnected');
+        showBanner('Could not open the port: ' + (e.message || e), 'error');
+    }
+}
+
+/** Send a command to the ECU (CR-terminated, serial console
+    convention) and echo it as a TX line. */
+async function sendCommand() {
+    if (!port || !port.isOpen()) {
+        return;
+    }
+    const text = commandInput.value;
+    if (!text) {
+        return;
+    }
+    sendBtn.disabled = true;
+    try {
+        await port.write(new TextEncoder().encode(text + '\r'));
+        addEntry('tx', text);
+        commandInput.value = '';
+    } catch (e) {
+        showBanner('Send failed: ' + (e.message || e), 'error');
+    } finally {
+        updateControls();
+    }
+}
+
+/**
+ * The ECU reset signal over the active USB connection (same mechanism as
+ * esptool's hard_reset): RTS asserted → the CP2102 auto-reset circuitry
+ * drives the chip's EN line low (the chip enters reset) → 100 ms hold →
+ * RTS de-asserted → EN high → the chip reboots into the running
+ * firmware. DTR (IO0) is never touched, so the chip never enters the ROM
+ * bootloader.
+ */
+async function resetEcu() {
+    if (!port || !port.isOpen()) {
+        return;
+    }
+    resetBtn.disabled = true;
+    addEntry('sys', 'Sending reset pulse (RTS)…');
+    try {
+        await port.setSignals({requestToSend: true});
+        await new Promise(resolve => setTimeout(resolve, RESET_HOLD_MS));
+        await port.setSignals({requestToSend: false});
+        addEntry('sys', 'Reset pulse sent — the ECU reboots into its running firmware.');
+    } catch (e) {
+        addEntry('sys', 'Reset failed: ' + (e.message || e));
+        showBanner('Reset failed: ' + (e.message || e), 'error');
+    } finally {
+        updateControls();
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Terminal / ui                                                       */
+/* ------------------------------------------------------------------ */
+
+function addEntry(direction, text) {
+    const div = document.createElement('div');
+    div.className = 'entry ' + direction;
+
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString('en-GB', {hour12: false});
+
+    const dir = document.createElement('span');
+    dir.className = 'dir';
+    dir.textContent = direction.toUpperCase();
+
+    const line = document.createElement('span');
+    line.className = 'line';
+    line.textContent = text;
+
+    div.append(time, dir, line);
+    terminal.appendChild(div);
+
+    entryCount++;
+    if (entryCount > MAX_ENTRIES && terminal.firstChild) {
+        terminal.removeChild(terminal.firstChild);
+        entryCount--;
+    }
+    if (entryCount === 1) {
+        emptyState.hidden = true;
+    }
+    if (atBottom) {
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+    updateJumpButton();
+}
+
+function updateJumpButton() {
+    jumpBtn.hidden = atBottom || entryCount === 0;
+}
+
+terminal.addEventListener('scroll', () => {
+    atBottom = terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight < SCROLL_NEAR_BOTTOM_PX;
+    updateJumpButton();
+});
+
+jumpBtn.addEventListener('click', () => {
+    terminal.scrollTop = terminal.scrollHeight;
+});
+
+function showBanner(message, kind, persistent) {
+    banner.textContent = message;
+    banner.className = 'banner ' + kind;
+    banner.hidden = false;
+    clearTimeout(bannerTimer);
+    if (!persistent) {
+        bannerTimer = setTimeout(() => {
+            banner.hidden = true;
+        }, 12000);
+    }
+}
+
+banner.addEventListener('click', () => {
+    banner.hidden = true;
+    clearTimeout(bannerTimer);
+});
+
+connectBtn.addEventListener('click', connect);
+closeBtn.addEventListener('click', closeConnection);
+resetBtn.addEventListener('click', resetEcu);
+sendBtn.addEventListener('click', sendCommand);
+commandInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+        sendCommand();
+    }
+});
+commandInput.addEventListener('input', () => {
+    updateControls();
+});
+
+/* ---- init ---- */
+if (!isSupported()) {
+    showBanner('This browser does not support the Web Serial API. Use a recent Chrome or Edge on desktop.', 'error', true);
+} else {
+    showBanner('Tip: the ECU allows one client at a time — if the HDM USB Connect tab or another serial tool has the port open, this page cannot connect.', 'hint', true);
+}
+updateControls();
+</script>
+</body>
+</html>
