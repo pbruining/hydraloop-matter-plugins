@@ -1,0 +1,3 @@
+The Hydraloop recycles greywater from your showers, bath and washing machine into clean water for the toilet and washing machine. This app connects your Hydraloop to Homey over the network, so you always know what is happening inside your water recycling system: the levels of the greywater and reusable water tanks, the self-cleaning status, how much water has been recycled and whether the cloud connection is healthy.
+
+Pairing takes a few minutes with the Matter pairing code from your Hydraloop. Once connected you can build Flows around faults and tank levels — for example a notification when the UV lamp needs attention, when a possible leak is detected, or when the reusable tank is almost full.
