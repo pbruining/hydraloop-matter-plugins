@@ -1,0 +1,99 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Fault message",
+    "nl": "Storingsmelding"
+  },
+  "desc": {
+    "en": "Readable description of the active Hydraloop fault (string mapping from the Home Assistant integration)",
+    "nl": "Leesbare omschrijving van de actieve Hydraloop-storing"
+  },
+  "values": [
+    {
+      "id": "no_fault",
+      "title": {
+        "en": "No active fault",
+        "nl": "Geen actieve storing"
+      }
+    },
+    {
+      "id": "fault_1",
+      "title": {
+        "en": "UV lamp fault",
+        "nl": "UV-lampstoring"
+      }
+    },
+    {
+      "id": "fault_2",
+      "title": {
+        "en": "Water transfer to the storage tank failed",
+        "nl": "Overbrengen van water naar de opslagtank mislukt"
+      }
+    },
+    {
+      "id": "fault_11",
+      "title": {
+        "en": "Release air valve may be stuck open, or T2 may have an air leak",
+        "nl": "Luchtafvoerklep mogelijk open vastgelopen, of T2 heeft een luchtlek"
+      }
+    },
+    {
+      "id": "fault_20",
+      "title": {
+        "en": "Possible toilet leak",
+        "nl": "Mogelijk toiletlek"
+      }
+    },
+    {
+      "id": "fault_26",
+      "title": {
+        "en": "Backup water valve stuck on T4",
+        "nl": "Reservewaterklep vastgelopen op T4"
+      }
+    },
+    {
+      "id": "fault_27",
+      "title": {
+        "en": "Backup water valve stuck on T3",
+        "nl": "Reservewaterklep vastgelopen op T3"
+      }
+    },
+    {
+      "id": "fault_36",
+      "title": {
+        "en": "Release air valve failed to open",
+        "nl": "Luchtafvoerklep kon niet openen"
+      }
+    },
+    {
+      "id": "fault_47",
+      "title": {
+        "en": "Transfer piping is getting clogged",
+        "nl": "Transferleiding raakt verstopt"
+      }
+    },
+    {
+      "id": "fault_104",
+      "title": {
+        "en": "Ongoing leaking toilet/wash machine",
+        "nl": "Doorlopend lek toilet/wasmachine"
+      }
+    },
+    {
+      "id": "fault_112",
+      "title": {
+        "en": "T4 tank overflowing",
+        "nl": "T4-tank loopt over"
+      }
+    },
+    {
+      "id": "unknown_fault",
+      "title": {
+        "en": "Unknown fault",
+        "nl": "Onbekende storing"
+      }
+    }
+  ],
+  "getable": true,
+  "setable": false
+}

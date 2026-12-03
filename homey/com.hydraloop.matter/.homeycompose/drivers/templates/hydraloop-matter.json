@@ -13,6 +13,8 @@
   },
   "capabilities": [
     "alarm_problem",
+    "hydraloop_fault_code",
+    "hydraloop_fault_message",
     "measure_tank_volume_t1t2",
     "measure_tank_level_t1t2",
     "meter_water",

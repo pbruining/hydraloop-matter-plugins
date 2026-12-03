@@ -1,0 +1,18 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Fault code",
+    "nl": "Storingscode"
+  },
+  "desc": {
+    "en": "Code of the active Hydraloop fault (0 = no active fault)",
+    "nl": "Code van de actieve Hydraloop-storing (0 = geen actieve storing)"
+  },
+  "min": 0,
+  "max": 10000,
+  "step": 1,
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

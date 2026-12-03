@@ -123,7 +123,14 @@ const FAULT_EVENT_ID = 0;
 const FAULT_CODES = {
   uvLamp: 1,
   transferFailed: 2,
+  releaseAirValveStuck: 11,
+  toiletLeak: 20,
+  backupValveStuckT4: 26,
+  backupValveStuckT3: 27,
+  releaseAirValveFailed: 36,
+  transferPipingClogged: 47,
   waterLeak: 104,
+  t4Overflowing: 112,
 };
 
 /** Fault severities as reported by the ECU. */
@@ -133,11 +140,22 @@ const FAULT_SEVERITIES = {
   silentProblem: 3,
 };
 
-/** Human-readable names for the known fault codes. */
+/**
+ * Human-readable names for the known fault codes — the string mapping from
+ * the Home Assistant integration. Codes outside this map fall back to the
+ * name reported by the ECU (or a generated one).
+ */
 const FAULT_DISPLAY_NAMES = {
   [FAULT_CODES.uvLamp]: 'UV lamp fault',
   [FAULT_CODES.transferFailed]: 'Water transfer to the storage tank failed',
-  [FAULT_CODES.waterLeak]: 'Water leak',
+  [FAULT_CODES.releaseAirValveStuck]: 'Release air valve may be stuck open, or T2 may have an air leak',
+  [FAULT_CODES.toiletLeak]: 'Possible toilet leak',
+  [FAULT_CODES.backupValveStuckT4]: 'Backup water valve stuck on T4',
+  [FAULT_CODES.backupValveStuckT3]: 'Backup water valve stuck on T3',
+  [FAULT_CODES.releaseAirValveFailed]: 'Release air valve failed to open',
+  [FAULT_CODES.transferPipingClogged]: 'Transfer piping is getting clogged',
+  [FAULT_CODES.waterLeak]: 'Ongoing leaking toilet/wash machine',
+  [FAULT_CODES.t4Overflowing]: 'T4 tank overflowing',
 };
 
 module.exports = {

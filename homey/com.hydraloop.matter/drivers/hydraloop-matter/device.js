@@ -338,6 +338,8 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       'hydraloop_drain_cleaning_tanks',
       'hydraloop_drain_reusable_tank',
       'hydraloop_cleaning_status',
+      'hydraloop_fault_code',
+      'hydraloop_fault_message',
     ];
     try {
       for (const capabilityId of LATEST_CAPABILITIES) {
@@ -643,11 +645,29 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       if (typeof code !== 'number') continue;
       faults.push({
         code,
-        name: typeof name === 'string' && name ? name : FAULT_DISPLAY_NAMES[code] || `Fault ${code}`,
+        // Prefer the local string mapping (the one from the HA integration)
+        // so the name is stable per code; fall back to the ECU-reported
+        // name for unknown codes.
+        name: FAULT_DISPLAY_NAMES[code] || (typeof name === 'string' && name ? name : `Fault ${code}`),
         severity: typeof severity === 'number' ? severity : null,
       });
     }
     return faults;
+  }
+
+  /**
+   * The representative active fault for the fault code/message
+   * capabilities: most severe first (error > warning > silent problem),
+   * then lowest code — the same order as the HA integration's fault
+   * summary.
+   *
+   * @param {Array<{code: number, name: string, severity: number|null}>|null} faults
+   * @returns {{code: number, name: string, severity: number|null}|null}
+   */
+  primaryFault(faults) {
+    if (!Array.isArray(faults) || faults.length === 0) return null;
+    const rank = (fault) => (typeof fault.severity === 'number' ? fault.severity : 4);
+    return faults.slice().sort((a, b) => rank(a) - rank(b) || a.code - b.code)[0];
   }
 
   /**
@@ -701,6 +721,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // firmware (leaks report as fault codes 20/104); without it the
       // capability value is left untouched.
       const problemActive = faults ? currentCodes.size > 0 : null;
+      const primaryFault = faults ? this.primaryFault(faults) : null;
 
       // --- Process tank volume (T1 + T2) + combined level (% + H600 B-side) ----
       let volume = null;
@@ -780,6 +801,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // --- Apply --------------------------------------------------------
       if (problemActive !== null) {
         this.setCapabilitySafe('alarm_problem', problemActive);
+      }
+      // Fault code + text message, always present (0 / "no fault" when the
+      // Hydraloop reports no active faults).
+      if (faults !== null) {
+        this.setCapabilitySafe('hydraloop_fault_code', primaryFault ? primaryFault.code : 0);
+        let messageValue = 'no_fault';
+        if (primaryFault) {
+          messageValue = FAULT_DISPLAY_NAMES[primaryFault.code] ? `fault_${primaryFault.code}` : 'unknown_fault';
+        }
+        this.setCapabilitySafe('hydraloop_fault_message', messageValue);
       }
       if (volume !== undefined && volume !== null) {
                 this.setCapabilitySafe('measure_tank_volume_t1t2', volume);
