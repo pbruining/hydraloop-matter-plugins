@@ -26,7 +26,11 @@
       "decimals": 1
     },
     "meter_water": {
-      "decimals": 2
+      "decimals": 2,
+      "title": {
+        "en": "Recycled water",
+        "nl": "Gerecycled water"
+      }
     }
   },
   "settings": [
