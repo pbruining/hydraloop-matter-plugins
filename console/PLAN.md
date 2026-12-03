@@ -18,7 +18,8 @@ Decisions taken on the open questions (defaults, 2026-12-03):
 1. Scope: as specced — console + Reset button (firmware flash out of scope).
 2. Single self-contained `index.html` (works from `file://`, no build step).
 3. Port picker stays **generic** (no CP2102 pre-filter) — the user picks the port.
-4. Not yet documented in the top-level repo README (internal tooling folder).
+4. Documented in the top-level repo README (the "USB serial console" section
+   at the bottom, added 2026-12-03).
 5. Reset button included, gated off on Chrome-on-macOS, with an
    explanatory tooltip.
 

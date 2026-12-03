@@ -247,3 +247,69 @@ for 1.4/1.5 hardware.
 
 For the technical details (Matter internals, the full capability mapping,
 development), see the [Homey app guide](homey/com.hydraloop.matter/README.md).
+
+## USB serial console
+
+The folder `console` contains **`index.html`** — a standalone web page that
+opens the ECU's USB serial console directly in the browser via the
+[Web Serial API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API).
+There is no backend: the page talks to the ECU over USB. Use it to read the
+ECU's console output, send serial commands, get the Matter pairing code, and
+put the ECU in Matter pairing mode.
+
+### Supported browsers
+
+| Browser | Supported |
+|---|---|
+| Chrome, Edge, Opera (desktop) | Yes (Chromium-based, Chrome 89+) |
+| Chrome for Android | Yes (148+) |
+| Firefox | Reported from 151+ — verify on your browser before relying on it |
+| Safari (macOS/iOS) | No |
+| Firefox for Android | No |
+
+The page is fully self-contained and runs from disk: open
+`console/index.html` in your browser (for example by double-clicking the
+file). No server, installation, or build step is required.
+
+### Connect the ECU to your computer
+
+- **2.x Hydraloop (V2.0/V2.1):** the USB-C connector is on the outside of the
+  housing. Connect a USB cable directly — no need to open the housing.
+- **1.x Hydraloop (1.4, 1.5, …):** the USB connector is inside the housing.
+  Open the housing and connect the USB cable, then move the physical
+  **A/B switch** on the ECU to the **ESP** side. The serial console (and USB
+  firmware flashing) only works in that position; move the switch back to the
+  ATmega side when you are done. 2.x ECUs have a single ESP32 and no switch.
+
+### Use the console
+
+1. Open `console/index.html` in Chrome or Edge and select **Connect**.
+2. Choose the ECU's serial port in the port picker (usually a CP2102
+   USB-serial bridge) and confirm. The page opens the port at 115200 baud
+   (8N1).
+3. The terminal shows the ECU's console output. You can also type commands in
+   the command bar; **Enter** sends the command.
+4. **Close** disconnects the port. If the ECU reboots or the cable is
+   unplugged, the page reconnects automatically — no new permission is
+   needed.
+
+Notes:
+
+- Only one program can hold the ECU's serial port at a time. If the HDM
+  Device Manager's **USB Connect** tab (or another serial tool) has the port
+  open, this page cannot connect, and vice versa.
+- **Reset ECU** reboots the ECU over the USB connection. It is disabled in
+  Chrome on macOS, where the required control signals are unavailable.
+
+### Matter: pairing code and pairing mode
+
+The Matter buttons work on Matter-enabled ECUs; the ECU prints its response
+in the terminal.
+
+- **Get Matter Pairing Code** — prints the ECU's 11-digit Matter pairing code
+  (`Matter pairing code: …`). This is the setup code you enter in Home
+  Assistant or Homey.
+- **Start Matter Pairing** — puts the ECU in Matter pairing mode: opens a
+  5-minute Matter commissioning window and prints the pairing code.
+  Commission the device within those 5 minutes (see
+  [Home Assistant](#home-assistant) or [Homey](#homey)).
