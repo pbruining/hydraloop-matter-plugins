@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Empty reusable tank",
+    "nl": "Leeg herbruikbare tank"
+  },
+  "desc": {
+    "en": "Open the reusable tank drain valve and empty the reusable water tank (T3)",
+    "nl": "Open de afvoerkraan van de herbruikbare tank en maak de tank leeg (T3)"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "icon": "/assets/icons/faucet.svg"
+}

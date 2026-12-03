@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Empty cleaning tanks",
+    "nl": "Leeg reinigingstanks"
+  },
+  "desc": {
+    "en": "Open the cleaning tank drain valve and empty the cleaning tanks (T1+T2)",
+    "nl": "Open de afvoerkraan van de reinigingstanks en maak ze leeg (T1+T2)"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "icon": "/assets/icons/faucet.svg"
+}

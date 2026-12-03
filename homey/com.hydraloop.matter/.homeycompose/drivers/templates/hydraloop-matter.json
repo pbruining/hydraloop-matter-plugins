@@ -24,7 +24,8 @@
     "hydraloop_recycled_week",
     "hydraloop_recycled_month",
     "hydraloop_draining",
-    "hydraloop_drain_tanks",
+    "hydraloop_drain_cleaning_tanks",
+    "hydraloop_drain_reusable_tank",
     "hydraloop_cleaning_status",
     "hydraloop_bypass_mode"
   ],

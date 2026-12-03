@@ -137,8 +137,10 @@ function pollPaths() {
  *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
  *                           attribute 0, liters / 1000)
  *   hydraloop_cloud_logging - the "cloud logging" switch (endpoint 3 OnOff)
- *   hydraloop_drain_tanks   - one-shot "empty tanks" button (opens both
- *                           drain valves; mirrors the HA drain buttons)
+ *   hydraloop_drain_cleaning_tanks - one-shot button that opens the
+ *                           cleaning tank drain valve (T1+T2)
+ *   hydraloop_drain_reusable_tank  - one-shot button that opens the
+ *                           reusable tank drain valve (T3)
  *   hydraloop_cleaning_status - the self-cleaning routine (vendor cluster
  *                           0xFFF1FC02 attribute 0, enum-mapped)
  *   hydraloop_cloud_connected - HDM/cloud connection state (diagnostics
@@ -203,21 +205,36 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
     });
 
-    this.registerCapabilityListener('hydraloop_drain_tanks', async (value) => {
+    this.registerCapabilityListener('hydraloop_drain_cleaning_tanks', async (value) => {
       try {
         if (value) {
-          this.log('Empty tanks button pressed: opening both drain valves');
+          this.log('Empty cleaning tanks button pressed: opening the cleaning tank drain valve');
           await this.runDrain('cleaning_tanks');
-          await this.runDrain('reusable_tank');
-          this.log('Both drain valves are open; the tanks are being emptied');
         }
         // One-shot action: flip back to off; the "Tanks leegmaken" tile
         // shows the live valve state while the water runs out.
-        await this.setCapabilityValue('hydraloop_drain_tanks', false);
+        await this.setCapabilityValue('hydraloop_drain_cleaning_tanks', false);
       } catch (error) {
-        this.error(`Could not empty the tanks: ${error.message}`);
+        this.error(`Could not empty the cleaning tanks: ${error.message}`);
         try {
-          await this.setCapabilityValue('hydraloop_drain_tanks', false);
+          await this.setCapabilityValue('hydraloop_drain_cleaning_tanks', false);
+        } catch {
+          // keep the reported state as the last known truth
+        }
+      }
+    });
+
+    this.registerCapabilityListener('hydraloop_drain_reusable_tank', async (value) => {
+      try {
+        if (value) {
+          this.log('Empty reusable tank button pressed: opening the reusable tank drain valve');
+          await this.runDrain('reusable_tank');
+        }
+        await this.setCapabilityValue('hydraloop_drain_reusable_tank', false);
+      } catch (error) {
+        this.error(`Could not empty the reusable tank: ${error.message}`);
+        try {
+          await this.setCapabilityValue('hydraloop_drain_reusable_tank', false);
         } catch {
           // keep the reported state as the last known truth
         }
@@ -317,7 +334,8 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
    */
   async migrateLatestCapabilities() {
     const LATEST_CAPABILITIES = [
-      'hydraloop_drain_tanks',
+      'hydraloop_drain_cleaning_tanks',
+      'hydraloop_drain_reusable_tank',
       'hydraloop_cleaning_status',
     ];
     try {
@@ -326,6 +344,16 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
           await this.addCapability(capabilityId);
           this.log(`Migration: added the ${capabilityId} capability`);
         }
+      }
+      // The original single "Leeg tanks" button was split into one per
+      // tank; remove the combined one so it does not linger on the
+      // screen. Note: hydraloop_drain_tanks.json stays in the app
+      // package (but out of the driver manifest) because the SDK
+      // validates removeCapability against the app's capability list;
+      // it can be deleted once every paired device has been migrated.
+      if (this.hasCapability('hydraloop_drain_tanks')) {
+        await this.removeCapability('hydraloop_drain_tanks');
+        this.log('Migration: removed the combined drain button (split per tank)');
       }
     } catch (error) {
       this.log(`Could not migrate the latest capabilities: ${error.message}`);
