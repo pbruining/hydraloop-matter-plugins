@@ -10,6 +10,5 @@
   },
   "getable": true,
   "setable": true,
-  "uiComponent": "toggle",
-  "uiQuickAction": true
+  "uiComponent": "toggle"
 }

@@ -137,8 +137,6 @@ function pollPaths() {
  *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
  *                           attribute 0, liters / 1000)
  *   onoff                 - the "cloud logging" switch (endpoint 3 OnOff)
- *   hydraloop_cleaning_status - the self-cleaning routine (vendor cluster
- *                           0xFFF1FC02 attribute 0, enum-mapped)
  *   hydraloop_cloud_connected - HDM/cloud connection state (diagnostics
  *                           0xFFF1FC01 attribute 1)
  *   hydraloop_recycled_today/_week/_month - period counters (0xFFF1FC07
@@ -170,6 +168,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     await this.migrateInsightsCapabilities();
     await this.removeAlarmWaterCapability();
     await this.migrateInfoPointCapabilities();
+    await this.removeCleaningStatusCapability();
 
     this.registerCapabilityListener('onoff', async (value) => {
       try {
@@ -257,14 +256,13 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
 
   /**
    * One-time migration: add the capabilities introduced by the "all info
-   * points" update (cleaning status, cloud connected, recycled period
-   * counters, draining) to already paired devices, whose capability list
-   * is frozen from the pairing-time manifest. The bypass capability is
-   * handled dynamically by syncBypassCapability.
+   * points" update (cloud connected, recycled period counters, draining)
+   * to already paired devices, whose capability list is frozen from the
+   * pairing-time manifest. The bypass capability is handled dynamically
+   * by syncBypassCapability.
    */
   async migrateInfoPointCapabilities() {
     const INFO_POINT_CAPABILITIES = [
-      'hydraloop_cleaning_status',
       'hydraloop_cloud_connected',
       'hydraloop_recycled_today',
       'hydraloop_recycled_week',
@@ -282,6 +280,23 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       await this.setStoreValue('infoPointsMigrated', true);
     } catch (error) {
       this.error(`Info points migration failed (will retry on next app start): ${error.message}`);
+    }
+  }
+
+  /**
+   * One-time migration: the self-cleaning status is informational only;
+   * the enum tile looked settable, so it is no longer a capability. The
+   * raw status stays available via getDeviceData() and flows
+   * (extendedData.cleaning_status), and the widget shows it.
+   */
+  async removeCleaningStatusCapability() {
+    try {
+      if (this.hasCapability('hydraloop_cleaning_status')) {
+        await this.removeCapability('hydraloop_cleaning_status');
+        this.log('Removed the cleaning status tile (read-only info now lives in the widget and flows)');
+      }
+    } catch (error) {
+      this.log(`Could not remove the cleaning status capability: ${error.message}`);
     }
   }
 
@@ -614,10 +629,6 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const cloudState = data[key(ENDPOINTS.cloudLogging, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
       const cloudOn = typeof cloudState === 'boolean' ? cloudState : null;
 
-      // --- Cleaning status (enum-mapped) ---------------------------------
-      const cleaningStatus = data[key(ENDPOINTS.server, CLUSTERS.hydraloopCleaning, CLEANING_ATTRIBUTES.status)];
-      const cleaningValue = this.mapCleaningStatus(cleaningStatus);
-
       // --- Recycled water period counters (liters) -------------------------
       // The ECU exposes only the running total; today/week/month are deltas
       // from per-day baselines of that total, kept in the device store
@@ -660,9 +671,6 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
       if (cloudOn !== null) {
         this.setCapabilitySafe('onoff', cloudOn);
-      }
-      if (cleaningValue) {
-        this.setCapabilitySafe('hydraloop_cleaning_status', cleaningValue);
       }
       if (recycledToday !== null) {
         this.setCapabilitySafe('hydraloop_recycled_today', recycledToday);
@@ -913,45 +921,6 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     this.setStoreValue('recycledSnapshots', updated).catch((error) => {
       this.log(`Could not store the recycled water snapshot: ${error.message}`);
     });
-  }
-
-  /**
-   * Map the ECU's cleaning status string (firmware routineName() /
-   * updateCleaningStatus()) to the `hydraloop_cleaning_status` enum value.
-   * H600 reports both sides ("A: <state>; B: <state>"): an identical pair
-   * maps to that state, a mixed pair to the active side (or multiple_zones).
-   */
-  mapCleaningStatus(status) {
-    if (typeof status !== 'string' || !status.trim()) return 'unknown';
-    const s = status.toLowerCase();
-    const direct = {
-      initializing: 'initializing',
-      inactive: 'inactive',
-      standby: 'standby',
-      'incoming water': 'incoming_water',
-      'skim level determination': 'skim_level_determination',
-      'filth removal': 'filth_removal',
-      'transfer to storage tank': 'transfer_to_storage_tank',
-      'storage tank self-cleaning': 'storage_tank_self_cleaning',
-      unavailable: 'unavailable',
-    };
-    if (direct[s]) return direct[s];
-
-    const parts = s
-      .split(';')
-      .map((part) => part.split(':').pop().trim())
-      .filter(Boolean);
-    if (parts.length === 2) {
-      const a = direct[parts[0]] || 'unknown';
-      const b = direct[parts[1]] || 'unknown';
-      if (a === b) return a;
-      const active = ['filth_removal', 'skim_level_determination', 'transfer_to_storage_tank', 'storage_tank_self_cleaning'];
-      const aActive = active.includes(a);
-      const bActive = active.includes(b);
-      if (aActive !== bActive) return aActive ? a : b;
-      return 'multiple_zones';
-    }
-    return 'unknown';
   }
 
   /**

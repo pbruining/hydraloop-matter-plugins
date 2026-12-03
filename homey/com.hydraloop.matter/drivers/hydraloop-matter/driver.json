@@ -20,7 +20,6 @@
     "onoff",
     "measure_tank_level_t3",
     "measure_tank_volume_t3",
-    "hydraloop_cleaning_status",
     "hydraloop_cloud_connected",
     "hydraloop_recycled_today",
     "hydraloop_recycled_week",

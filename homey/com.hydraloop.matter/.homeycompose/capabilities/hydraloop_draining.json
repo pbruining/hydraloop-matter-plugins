@@ -9,5 +9,6 @@
     "nl": "Een afvoerkraan van een tank staat momenteel open"
   },
   "getable": true,
-  "setable": false
+  "setable": false,
+  "icon": "/assets/icons/faucet.svg"
 }
