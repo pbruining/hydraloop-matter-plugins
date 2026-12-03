@@ -468,7 +468,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       // --- Recycled water total (L -> m3) ------------------------------
       const totalLiters = data[key(ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.total)];
       const totalCubicMeters =
-        typeof totalLiters === 'number' && totalLiters >= 0 ? Math.round((totalLiters / 1000) * 1000) / 1000 : null;
+        typeof totalLiters === 'number' && totalLiters >= 0 ? Math.round((totalLiters / 1000) * 100) / 100 : null;
 
       // --- Cloud logging switch ----------------------------------------
       const cloudState = data[key(ENDPOINTS.cloudLogging, CLUSTERS.onOff, ONOFF_ATTRIBUTES.state)];
