@@ -142,6 +142,8 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     this.lastLeakState = null;
     this.vendorNameLogged = false;
 
+    await this.migrateInsightsCapabilities();
+
     this.registerCapabilityListener('onoff', async (value) => {
       try {
         this.log(`Cloud logging switch: ${value ? 'on' : 'off'} (user request)`);
@@ -159,8 +161,51 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     this.connectAndSubscribe();
   }
 
+  /**
+   * One-time migration: re-add the four tank capabilities so the device
+   * instance picks up their current definition (including
+   * `insights: true`).
+   *
+   * Devices paired before the insights flag was added keep capability
+   * instances created without it, and Homey does not record Insights data
+   * for those — even though the tiles show up. Re-adding recreates the
+   * instances from the current manifest. The capabilities have no flow
+   * cards and their values return on the next Matter poll, so the
+   * interruption is a couple of seconds.
+   */
+  async migrateInsightsCapabilities() {
+    const INSIGHTS_CAPABILITIES = [
+      'measure_tank_level_t1t2',
+      'measure_tank_level_t3',
+      'measure_tank_volume_t1t2',
+      'measure_tank_volume_t3',
+    ];
+    try {
+      if (this.getStoreValue('insightsMigrated')) return;
+      for (const capabilityId of INSIGHTS_CAPABILITIES) {
+        if (this.hasCapability(capabilityId)) {
+          await this.removeCapability(capabilityId);
+        }
+        await this.addCapability(capabilityId);
+        this.log(`Insights migration: re-added ${capabilityId}`);
+      }
+      await this.setStoreValue('insightsMigrated', true);
+    } catch (error) {
+      this.error(`Insights migration failed (will retry on next app start): ${error.message}`);
+    }
+  }
+
   async onAdded() {
     this.log(`Hydraloop device added (node ${this.nodeId})`);
+    // A freshly paired device already has the insights flag from the
+    // manifest; mark it so the one-time migration in onInit is skipped.
+    try {
+      if (!this.getStoreValue('insightsMigrated')) {
+        await this.setStoreValue('insightsMigrated', true);
+      }
+    } catch {
+      // non-fatal: the migration in onInit is a harmless no-op here
+    }
     this.connectAndSubscribe();
   }
 
