@@ -1194,7 +1194,11 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       throw new Error(`The valve cluster (endpoint ${endpointId}) is not available`);
     }
 
-    await clusterClient.open();
+    // The Open command's request is optional but must be an object:
+    // matter.js validates/encodes it field by field and crashes on
+    // undefined (first field is openDuration). {} means "no open
+    // duration": the valve stays open until closed.
+    await clusterClient.open({});
     this.log(`Drain command sent to endpoint ${endpointId} (${action})`);
 
     // Verify: read the valve state a few times at 500 ms, expecting Open (1);
