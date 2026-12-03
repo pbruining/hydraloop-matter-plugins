@@ -1,0 +1,23 @@
+{
+  "type": "number",
+  "icon": "/assets/icons/tank-t1t2.svg",
+  "title": {
+    "en": "Upper tank volume",
+    "nl": "Volume T1/T2"
+  },
+  "desc": {
+    "en": "Water volume of the upper T1 + T2 process tanks",
+    "nl": "Watervolume van de bovenste T1 + T2 proces tanks"
+  },
+  "units": {
+    "en": "L",
+    "nl": "L"
+  },
+  "min": 0,
+  "max": 300,
+  "step": 0.1,
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

@@ -153,7 +153,7 @@
       "capabilities": [
         "alarm_water",
         "alarm_problem",
-        "measure_content_volume",
+        "measure_tank_volume_t1t2",
         "measure_tank_level",
         "meter_water",
         "onoff",
@@ -161,14 +161,6 @@
         "measure_tank_volume_t3"
       ],
       "capabilitiesOptions": {
-        "measure_content_volume": {
-          "decimals": 1,
-          "title": {
-            "en": "Upper tank volume",
-            "nl": "Volume T1/T2"
-          },
-          "icon": "/assets/icons/tank-t1t2.svg"
-        },
         "measure_tank_volume_t3": {
           "decimals": 1
         }
@@ -279,6 +271,29 @@
       "max": 100,
       "step": 1,
       "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "measure_tank_volume_t1t2": {
+      "type": "number",
+      "icon": "/assets/icons/tank-t1t2.svg",
+      "title": {
+        "en": "Upper tank volume",
+        "nl": "Volume T1/T2"
+      },
+      "desc": {
+        "en": "Water volume of the upper T1 + T2 process tanks",
+        "nl": "Watervolume van de bovenste T1 + T2 proces tanks"
+      },
+      "units": {
+        "en": "L",
+        "nl": "L"
+      },
+      "min": 0,
+      "max": 300,
+      "step": 0.1,
+      "decimals": 1,
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"

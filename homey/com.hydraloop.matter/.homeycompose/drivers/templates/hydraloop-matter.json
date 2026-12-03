@@ -14,7 +14,7 @@
   "capabilities": [
     "alarm_water",
     "alarm_problem",
-    "measure_content_volume",
+    "measure_tank_volume_t1t2",
     "measure_tank_level",
     "meter_water",
     "onoff",
@@ -22,14 +22,6 @@
     "measure_tank_volume_t3"
   ],
   "capabilitiesOptions": {
-    "measure_content_volume": {
-      "decimals": 1,
-      "title": {
-        "en": "Upper tank volume",
-        "nl": "Volume T1/T2"
-      },
-      "icon": "/assets/icons/tank-t1t2.svg"
-    },
     "measure_tank_volume_t3": {
       "decimals": 1
     }

@@ -119,7 +119,7 @@ function pollPaths() {
  *   alarm_water           - fault 104 "Water leak" (or, if the vendor fault
  *                           cluster is absent, the native WaterLeakSensor)
  *   alarm_problem         - any other active fault (UV lamp, transfer, ...)
- *   measure_content_volume - combined T1 + T2 process tank volume in liters
+ *   measure_tank_volume_t1t2 - combined T1 + T2 process tank volume in liters
  *                           (calibrated pressure -> volume per hardware
  *                           profile; requires the 0xFFF1FC05 cluster)
  *   meter_water           - total recycled water in m3 (counter 0xFFF1FC07
@@ -415,7 +415,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
         if (volume === undefined || volume === null) {
           this.log(
             'Process tank cluster present but no leveled volume data yet; ' +
-              'measure_content_volume stays at its previous value',
+              'measure_tank_volume_t1t2 stays at its previous value',
           );
         }
       }
@@ -433,7 +433,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       this.setCapabilitySafe('alarm_water', leakActive);
       this.setCapabilitySafe('alarm_problem', problemActive);
       if (volume !== undefined && volume !== null) {
-                this.setCapabilitySafe('measure_content_volume', volume);
+                this.setCapabilitySafe('measure_tank_volume_t1t2', volume);
       }
       if (totalCubicMeters !== null) {
                 this.setCapabilitySafe('meter_water', totalCubicMeters);
