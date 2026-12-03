@@ -176,6 +176,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     await this.migrateInfoPointCapabilities();
     await this.migrateLatestCapabilities();
     await this.migrateCloudLoggingCapability();
+    await this.migrateRecycledInsightsCapabilities();
 
     this.registerCapabilityListener('hydraloop_cloud_logging', async (value) => {
       try {
@@ -382,6 +383,33 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
   }
 
+  /**
+   * One-time migration: the recycled period counters moved to
+   * `insights: true` and rolling-window labels (24h / 7 days / 30 days),
+   * so re-add the three capabilities so the device instance picks up the
+   * current definition (same reason as migrateInsightsCapabilities).
+   */
+  async migrateRecycledInsightsCapabilities() {
+    const RECYCLED_INSIGHTS_CAPABILITIES = [
+      'hydraloop_recycled_today',
+      'hydraloop_recycled_week',
+      'hydraloop_recycled_month',
+    ];
+    try {
+      if (this.getStoreValue('recycledInsightsMigrated')) return;
+      for (const capabilityId of RECYCLED_INSIGHTS_CAPABILITIES) {
+        if (this.hasCapability(capabilityId)) {
+          await this.removeCapability(capabilityId);
+        }
+        await this.addCapability(capabilityId);
+        this.log(`Migration: re-added ${capabilityId} (insights + rolling window labels)`);
+      }
+      await this.setStoreValue('recycledInsightsMigrated', true);
+    } catch (error) {
+      this.error(`Recycled insights migration failed (will retry on next app start): ${error.message}`);
+    }
+  }
+
   async onAdded() {
     this.log(`Hydraloop device added (node ${this.nodeId})`);
     // A freshly paired device already has the current capability set from
@@ -396,6 +424,9 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
       if (!this.getStoreValue('infoPointsMigrated')) {
         await this.setStoreValue('infoPointsMigrated', true);
+      }
+      if (!this.getStoreValue('recycledInsightsMigrated')) {
+        await this.setStoreValue('recycledInsightsMigrated', true);
       }
     } catch {
       // non-fatal: the migrations in onInit are harmless no-ops here
@@ -716,9 +747,10 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       const cleaningValue = this.mapCleaningStatus(cleaningStatus);
 
       // --- Recycled water period counters (liters) -------------------------
-      // The ECU exposes only the running total; today/week/month are deltas
-      // from per-day baselines of that total, kept in the device store
-      // (the same idea as the HA dashboard's recycled-water history).
+      // The ECU exposes only the running total; the 24h/7-day/30-day
+      // counters are deltas from per-hour baselines of that total, kept in
+      // the device store (the same idea as the HA dashboard's
+      // recycled-water history).
       const recycledPeriods = this.recycledPeriods(totalLiters);
       this.updateRecycledSnapshot(totalLiters);
       const recycledToday = recycledPeriods.today;
@@ -886,10 +918,13 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
 
     // --- Recycled water breakdown (liters) ---------------------------------
+    // The ECU only exposes the running total; the period counters are
+    // derived from per-hour baselines (same as the capability values).
+    const recycledPeriods = this.recycledPeriods(totalLiters);
     store['recycled_total_liters'] = typeof totalLiters === 'number' && totalLiters >= 0 ? totalLiters : null;
-    store['recycled_today_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.today);
-    store['recycled_week_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.week);
-    store['recycled_month_liters'] = this._readNonNegNum(data, ENDPOINTS.server, CLUSTERS.hydraloopRecycledWater, RECYCLED_WATER_ATTRIBUTES.month);
+    store['recycled_today_liters'] = recycledPeriods.today;
+    store['recycled_week_liters'] = recycledPeriods.week;
+    store['recycled_month_liters'] = recycledPeriods.month;
 
     // --- Fault count + decoded faults --------------------------------------
     store['fault_count'] = faults ? faults.length : null;
@@ -943,26 +978,19 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     }
   }
 
-  /** Read a non-negative number from the data map, or null. */
-  _readNonNegNum(data, endpoint, cluster, attribute) {
-    const value = data[key(endpoint, cluster, attribute)];
-    return typeof value === 'number' && value >= 0 ? value : null;
-  }
-
-  /** Local calendar day key (YYYY-MM-DD) offset from today by N days. */
-  _recycledDayKey(offsetDays) {
-    const d = new Date();
-    d.setDate(d.getDate() - offsetDays);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  /** Local calendar-hour key (YYYY-MM-DD-HH) for a Date. */
+  _recycledHourKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}`;
   }
 
   /**
-   * Derive the recycled water period counters (today, last 7 days, last 30
-   * days) from the ECU's running total. The baseline of each day is the
-   * first total observed on that day (see updateRecycledSnapshot); a period
-   * counter is the current total minus the baseline of its first day.
-   * Counters whose baseline is missing (e.g. app was offline that day) or
-   * whose baseline exceeds the current total (total was reset) are null.
+   * Derive the recycled water period counters (last 24 hours, last 7 days,
+   * last 30 days) from the ECU's running total. The baseline of a period is
+   * the first total observed in the hour nearest to the start of the period
+   * (see updateRecycledSnapshot); a period counter is the current total
+   * minus that baseline. Counters whose baseline is missing (app offline
+   * around the start of the period) or whose baseline exceeds the current
+   * total (total was reset) are null.
    *
    * @param {number|null} totalLiters the current running total in liters
    * @returns {{ today: number|null, week: number|null, month: number|null }}
@@ -973,19 +1001,22 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
     try {
       const snapshots = this.getStoreValue('recycledSnapshots');
       if (!snapshots || typeof snapshots !== 'object') return result;
-      const todayKey = this._recycledDayKey(0);
-      const todayBase = snapshots[todayKey];
-      if (typeof todayBase === 'number' && totalLiters >= todayBase) {
-        result.today = totalLiters - todayBase;
-      }
-      const baseline = (offsetDays) => {
-        const value = snapshots[this._recycledDayKey(offsetDays)];
-        return typeof value === 'number' ? value : null;
+      const baselineFor = (hoursAgo) => {
+        // Walk backwards from the start of the period for the closest
+        // recorded snapshot (at most 10% of the period, 72h max).
+        const start = Date.now() - hoursAgo * 3600e3;
+        const searchHours = Math.min(Math.max(1, Math.round(hoursAgo * 0.1)), 72);
+        for (let back = 0; back <= searchHours; back += 1) {
+          const value = snapshots[this._recycledHourKey(new Date(start - back * 3600e3))];
+          if (typeof value === 'number') return value;
+        }
+        return null;
       };
-      const weekBase = baseline(6);
-      if (weekBase !== null && totalLiters >= weekBase) result.week = totalLiters - weekBase;
-      const monthBase = baseline(29);
-      if (monthBase !== null && totalLiters >= monthBase) result.month = totalLiters - monthBase;
+      const periods = { today: 24, week: 24 * 7, month: 24 * 30 };
+      for (const name of Object.keys(periods)) {
+        const base = baselineFor(periods[name]);
+        if (base !== null && totalLiters >= base) result[name] = totalLiters - base;
+      }
     } catch (error) {
       this.log(`Recycled water periods: ${error.message}`);
     }
@@ -993,19 +1024,20 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
   }
 
   /**
-   * Snapshot the first total observed today so recycledPeriods has a
-   * per-day baseline. Fire-and-forget; prunes baselines older than 35 days.
+   * Snapshot the first total observed in the current hour so
+   * recycledPeriods has a per-hour baseline. Fire-and-forget; prunes
+   * baselines older than 35 days.
    */
   updateRecycledSnapshot(totalLiters) {
     if (typeof totalLiters !== 'number' || totalLiters < 0) return;
-    const todayKey = this._recycledDayKey(0);
+    const hourKey = this._recycledHourKey(new Date());
     const snapshots = this.getStoreValue('recycledSnapshots');
-    if (snapshots && typeof snapshots === 'object' && snapshots[todayKey] !== undefined) return;
+    if (snapshots && typeof snapshots === 'object' && snapshots[hourKey] !== undefined) return;
     const updated = snapshots && typeof snapshots === 'object' ? Object.assign({}, snapshots) : {};
-    updated[todayKey] = totalLiters;
-    const pruneKey = this._recycledDayKey(35);
-    for (const dayKey of Object.keys(updated)) {
-      if (dayKey < pruneKey) delete updated[dayKey];
+    updated[hourKey] = totalLiters;
+    const pruneKey = this._recycledHourKey(new Date(Date.now() - 35 * 24 * 3600e3));
+    for (const key of Object.keys(updated)) {
+      if (key < pruneKey) delete updated[key];
     }
     this.setStoreValue('recycledSnapshots', updated).catch((error) => {
       this.log(`Could not store the recycled water snapshot: ${error.message}`);

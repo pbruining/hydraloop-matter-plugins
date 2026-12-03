@@ -2,22 +2,22 @@
   "type": "number",
   "icon": "/assets/icons/aquarium.svg",
   "title": {
-    "en": "Recycled this week",
-    "nl": "Deze week herbruikt"
+    "en": "7 days recycled",
+    "nl": "7 dagen recycled"
   },
   "desc": {
-    "en": "Recycled water this week",
-    "nl": "Herbruikt water deze week"
+    "en": "Recycled water in the last 7 days",
+    "nl": "Recycled water in de laatste 7 dagen"
   },
   "units": {
     "en": "L",
     "nl": "L"
   },
   "min": 0,
-  "max": 10000,
+  "max": 100000,
   "step": 0.1,
   "decimals": 1,
-  "insights": false,
+  "insights": true,
   "chartType": "spline",
   "getable": true,
   "setable": false,
