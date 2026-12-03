@@ -16,7 +16,7 @@
     "alarm_water",
     "alarm_problem",
     "measure_tank_volume_t1t2",
-    "measure_tank_level",
+    "measure_tank_level_t1t2",
     "meter_water",
     "onoff",
     "measure_tank_level_t3",

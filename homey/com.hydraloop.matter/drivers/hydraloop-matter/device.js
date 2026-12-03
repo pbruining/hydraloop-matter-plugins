@@ -458,7 +458,7 @@ module.exports = class HydraloopMatterDevice extends Homey.Device {
       }
       const finalCombined = this.extendedData['combined_tank_level_percent'];
       if (typeof finalCombined === 'number') {
-        this.setCapabilitySafe('measure_tank_level', finalCombined);
+        this.setCapabilitySafe('measure_tank_level_t1t2', finalCombined);
       }
 
       // --- Lower tank level (T3) --------------------------------------------
