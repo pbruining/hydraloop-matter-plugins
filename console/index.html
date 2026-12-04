@@ -182,6 +182,8 @@
     <input id="command" type="text" maxlength="4096" autocomplete="off" spellcheck="false"
            placeholder="Send a command to the ECU (Enter sends, CR-terminated)…">
     <button id="send">Send</button>
+    <button id="esc"
+            title="Send the ESC control character (0x1B) to the ECU — a raw byte, no CR">ESC</button>
     <button id="matterCode"
             title="Print the ECU's Matter pairing code (the 11-digit code you enter in a Matter app) to the console. Requires Matter-enabled firmware (Hydraloop main).">Get Matter Pairing Code</button>
     <button id="matterPair"
@@ -208,6 +210,7 @@
  *   - Matter shortcuts: one raw byte each, no CR — the Matter build of the
  *     Hydraloop-Micro-Main firmware answers 'F' (pairing code) and 'E'
  *     (open the 5-minute commissioning window) immediately
+ *   - ESC shortcut: one raw 0x1B byte, no CR
  *
  * One self-contained file so it can run from file:// (a secure context
  * per the Secure Contexts spec) or any static host.
@@ -232,6 +235,7 @@ const closeBtn = document.getElementById('close');
 const resetBtn = document.getElementById('reset');
 const commandInput = document.getElementById('command');
 const sendBtn = document.getElementById('send');
+const escBtn = document.getElementById('esc');
 const matterCodeBtn = document.getElementById('matterCode');
 const matterPairBtn = document.getElementById('matterPair');
 
@@ -690,6 +694,7 @@ function updateControls() {
     const canWrite = state === 'connected' && port && port.isOpen();
     commandInput.disabled = !canWrite;
     sendBtn.disabled = !canWrite || commandInput.value.length === 0;
+    escBtn.disabled = !canWrite;
     matterCodeBtn.disabled = !canWrite;
     matterPairBtn.disabled = !canWrite;
 }
@@ -743,6 +748,20 @@ async function sendCommand() {
         showBanner('Send failed: ' + (e.message || e), 'error');
     } finally {
         updateControls();
+    }
+}
+
+/** Send the ESC control character (0x1B) to the ECU. A raw single byte,
+    no CR — the same convention as the Matter one-byte shortcuts. */
+async function sendEsc() {
+    if (!port || !port.isOpen()) {
+        return;
+    }
+    try {
+        await port.write(new Uint8Array([0x1B]));
+        addEntry('tx', 'ESC');
+    } catch (e) {
+        showBanner('Send failed: ' + (e.message || e), 'error');
     }
 }
 
@@ -865,6 +884,7 @@ connectBtn.addEventListener('click', connect);
 closeBtn.addEventListener('click', closeConnection);
 resetBtn.addEventListener('click', resetEcu);
 sendBtn.addEventListener('click', sendCommand);
+escBtn.addEventListener('click', sendEsc);
 matterCodeBtn.addEventListener('click', () => sendMatterCommand('F'));
 matterPairBtn.addEventListener('click', () => sendMatterCommand('E'));
 commandInput.addEventListener('keydown', (event) => {
