@@ -147,9 +147,22 @@
     .device > .dev-panel { display: block; }
     .device {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
         padding: 12px 16px;
+    }
+    @media (max-width: 767px) {
+        .device { grid-template-columns: 1fr; }
+        /* single column: the command bar flows directly below the terminal
+           (block layout, so it can never overlap it); the JS sizes the
+           terminal to the rest of the screen, minimum 500px, so long logs
+           scroll inside the terminal and only the page scrolls when the
+           panels themselves are taller than the viewport */
+        main { display: block; min-height: fit-content; }
+        #terminal { min-height: 500px; overflow-y: auto; }
+    }
+    @media (min-width: 1200px) {
+        .device { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     .dev-panel {
         background: #0d1117;
@@ -237,14 +250,6 @@
         background: rgba(63, 185, 80, .08);
     }
 
-    .dev-hint {
-        font-size: 12px;
-        color: #6e7681;
-        margin: 10px 0 0;
-        line-height: 1.5;
-    }
-    .dev-hint b { color: #8b949e; }
-
     .dev-meta {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 12px;
@@ -321,7 +326,6 @@
     <div class="actions">
         <button id="connect" class="primary">Connect</button>
         <button id="close" class="danger" hidden>Close</button>
-        <button id="reset" hidden>Reset ECU</button>
     </div>
 </header>
 
@@ -345,8 +349,6 @@
                 <div id="windowChip" class="chip">no commissioning window</div>
             </div>
         </div>
-        <p class="dev-hint">The activate pairing button opens a 5-minute pairing / commissioning
-            window.</p>
     </section>
 
     <section class="dev-panel">
@@ -2707,8 +2709,6 @@ var qrcode = function() {
  *   - CR-terminated commands
  *   - line split on \n, trailing \r stripped, empty lines skipped
  *   - reconnect without a new user gesture after the first port picker
- *   - reset pulse: RTS asserted 100 ms (CP2102 auto-reset drives EN low),
- *     DTR/IO0 untouched
  *   - Matter shortcuts: one raw byte each, no CR — the Matter build of the
  *     Hydraloop-Micro-Main firmware answers 'F' (pairing code) and 'E'
  *     (open the 5-minute commissioning window) immediately
@@ -2729,7 +2729,6 @@ var qrcode = function() {
 const BAUD_RATE = 115200;           // console baud rate (verified on the ECU)
 const MAX_ENTRIES = 5000;           // terminal line cap (newest kept)
 const RECONNECT_POLL_MS = 2000;     // reconnect polling interval
-const RESET_HOLD_MS = 100;          // RTS hold (esptool default_reset delay)
 const SCROLL_NEAR_BOTTOM_PX = 40;
 
 /* ---- dom ---- */
@@ -2740,7 +2739,6 @@ const terminal = document.getElementById('terminal');
 const jumpBtn = document.getElementById('jumpBottom');
 const connectBtn = document.getElementById('connect');
 const closeBtn = document.getElementById('close');
-const resetBtn = document.getElementById('reset');
 const commandInput = document.getElementById('command');
 const sendBtn = document.getElementById('send');
 const escBtn = document.getElementById('esc');
@@ -2759,6 +2757,33 @@ const newPassInput = document.getElementById('newPass');
 const applyWifiBtn = document.getElementById('applyWifi');
 const applyWifiForceBtn = document.getElementById('applyWifiForce');
 const wifiStatusEl = document.getElementById('wifiStatus');
+
+/* ---- responsive terminal height (single-column mode) ----
+   In narrow viewports the page scrolls and the terminal gets an explicit
+   height: the rest of the screen, minimum 500px. The device panels change
+   height as data arrives, so a ResizeObserver keeps this in sync. */
+const NARROW_QUERY = '(max-width: 767px)';
+
+function updateNarrowTerminalHeight() {
+    if (!window.matchMedia(NARROW_QUERY).matches) {
+        terminal.style.height = '';
+        return;
+    }
+    const fixed = ['header', '#banner', '.device', '.commandbar']
+        .map((sel) => document.querySelector(sel))
+        .filter(Boolean)
+        .reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
+    terminal.style.height = Math.max(500, Math.floor(window.innerHeight - fixed)) + 'px';
+}
+
+const narrowLayoutObserver = new ResizeObserver(updateNarrowTerminalHeight);
+for (const sel of ['header', '#banner', '.device', '.commandbar']) {
+    const el = document.querySelector(sel);
+    if (el) narrowLayoutObserver.observe(el);
+}
+window.addEventListener('resize', updateNarrowTerminalHeight);
+window.matchMedia(NARROW_QUERY).addEventListener('change', updateNarrowTerminalHeight);
+updateNarrowTerminalHeight();
 
 /* ---- state ---- */
 let state = 'disconnected';   // disconnected | connecting | connected | reconnecting
@@ -2788,14 +2813,6 @@ let serialBusy = false;    // a device command is in progress
 let wifiRunning = false;   // the W setup sequence is running
 let matterData = { code: null, qrUrl: null, windowUntil: null, countdownTimer: null };
 let deviceData = { wifi: null, lan: null, identity: null, model: null, fw: null, uptime: null };
-
-/* The Web Serial DTR/RTS control signals do not work in Chrome on macOS,
-   so the reset pulse cannot be delivered there (same gate as the HDM
-   USB Connect tab). */
-const ua = navigator.userAgent || '';
-const isChromium = /Chrome|Chromium|Edg/.test(ua);
-const isMac = /Macintosh|Mac OS X|MacPPC/.test(ua);
-const resetBlockedMacChromium = isMac && isChromium;
 
 /* ------------------------------------------------------------------ */
 /* Port wrapper (the WebUsbSerialPort shape of the HDM implementation) */
@@ -2847,26 +2864,6 @@ class SerialPort {
             throw new Error('Serial port is not open');
         }
         await this.writer.write(bytes);
-    }
-
-    /**
-     * Set the modem control lines. The Web Serial spec renamed
-     * setControlSignals() to setSignals(); current Chromium only exposes the
-     * new name, so probe both.
-     */
-    async setSignals(signals) {
-        if (!this.opened) {
-            throw new Error('Serial port is not open');
-        }
-        const fn = (typeof this.raw.setSignals === 'function')
-            ? this.raw.setSignals.bind(this.raw)
-            : (typeof this.raw.setControlSignals === 'function')
-                ? this.raw.setControlSignals.bind(this.raw)
-                : null;
-        if (!fn) {
-            throw new Error('This serial port does not support control signals');
-        }
-        await fn(signals);
     }
 
     /** Read a chunk; never throws — an empty array means the stream ended
@@ -3210,28 +3207,10 @@ function fmtId(info) {
     return parts.join(' · ');
 }
 
-function signalsSupported(p) {
-    return typeof p.raw.setSignals === 'function'
-        || typeof p.raw.setControlSignals === 'function';
-}
-
 function updateControls() {
     connectBtn.hidden = state === 'connected';
     connectBtn.disabled = state === 'connecting' || !isSupported();
     closeBtn.hidden = !(state === 'connected' || state === 'reconnecting');
-    const showReset = state === 'connected' && port && port.isOpen();
-    resetBtn.hidden = !showReset;
-    if (showReset) {
-        if (resetBlockedMacChromium) {
-            resetBtn.disabled = true;
-            resetBtn.title = 'Not available in Chrome on macOS: the DTR/RTS control signals of the Web Serial API do not work there. Reset the ECU by power cycling it instead.';
-        } else {
-            resetBtn.disabled = !signalsSupported(port);
-            resetBtn.title = resetBtn.disabled
-                ? 'This port does not support control signals.'
-                : 'Pulse RTS (~100 ms) to reboot the ECU into its running firmware (DTR/IO0 untouched).';
-        }
-    }
     const canWrite = state === 'connected' && port && port.isOpen();
     commandInput.disabled = !canWrite;
     sendBtn.disabled = !canWrite || commandInput.value.length === 0;
@@ -3337,33 +3316,6 @@ async function sendMatterCommand(c) {
         applyMatterResult(res.lines);
     } catch (e) {
         showBanner('Matter command failed: ' + (e.message || e), 'error');
-    }
-}
-
-/**
- * The ECU reset signal over the active USB connection (same mechanism as
- * esptool's hard_reset): RTS asserted → the CP2102 auto-reset circuitry
- * drives the chip's EN line low (the chip enters reset) → 100 ms hold →
- * RTS de-asserted → EN high → the chip reboots into the running
- * firmware. DTR (IO0) is never touched, so the chip never enters the ROM
- * bootloader.
- */
-async function resetEcu() {
-    if (!port || !port.isOpen()) {
-        return;
-    }
-    resetBtn.disabled = true;
-    addEntry('sys', 'Sending reset pulse (RTS)…');
-    try {
-        await port.setSignals({requestToSend: true});
-        await new Promise(resolve => setTimeout(resolve, RESET_HOLD_MS));
-        await port.setSignals({requestToSend: false});
-        addEntry('sys', 'Reset pulse sent — the ECU reboots into its running firmware.');
-    } catch (e) {
-        addEntry('sys', 'Reset failed: ' + (e.message || e));
-        showBanner('Reset failed: ' + (e.message || e), 'error');
-    } finally {
-        updateControls();
     }
 }
 
@@ -3974,7 +3926,6 @@ banner.addEventListener('click', () => {
 
 connectBtn.addEventListener('click', connect);
 closeBtn.addEventListener('click', closeConnection);
-resetBtn.addEventListener('click', resetEcu);
 sendBtn.addEventListener('click', sendCommand);
 escBtn.addEventListener('click', sendEsc);
 startPairingBtn.addEventListener('click', () => sendMatterCommand('E'));
