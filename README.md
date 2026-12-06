@@ -28,7 +28,7 @@ Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to
    - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
 
      **Note.** If your Hydraloop is already connected to your router, temporarily turn off the router. Unplug the Hydraloop for one minute, then plug it back in while the router is still off. The captive portal should show up within 2 minutes. Turn the router back on after copying the code from the captive portal.
-   - **USB serial console.** Connect the Hydraloop to a computer over USB and open the console in Chrome or Edge. Select **Connect**, then **Get Matter Pairing Code** — the code appears in the terminal. See [USB serial console](#usb-serial-console).
+   - **USB serial console.** Connect the Hydraloop to a computer over USB and open the console in Chrome or Edge. Select **Connect** — the pairing code appears in the **Matter** panel (as text and as a QR code). See [USB serial console](#usb-serial-console).
 
 2. Connect the Hydraloop to the same local network as Home Assistant or Homey. Matter discovery needs IPv6 and multicast DNS on that network. If you used the captive portal, reconnect your phone or computer to your local network before continuing.
 
@@ -256,8 +256,12 @@ The folder `console` contains **`index.html`** — a standalone web page that
 opens the ECU's USB serial console directly in the browser via the
 [Web Serial API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API).
 There is no backend: the page talks to the ECU over USB. Use it to read the
-ECU's console output, send serial commands, get the Matter pairing code, and
-put the ECU in Matter pairing mode.
+ECU's console output, send serial commands, get the Matter pairing code, put
+the ECU in Matter pairing mode, and change the WiFi credentials.
+
+You can open the console from the hosted page at
+<https://pbruining.github.io/hydraloop-matter-plugins/> or from the local
+`console/index.html` file — both are the same self-contained page.
 
 ### Supported browsers
 
@@ -289,13 +293,19 @@ on macOS and Windows.
 
 ### Use the console
 
-1. Open `console/index.html` in Chrome or Edge and select **Connect**.
+1. Open the console in Chrome or Edge — the hosted page or the local
+   `console/index.html` file — and select **Connect**.
 2. Choose the ECU's serial port in the port picker (usually a CP2102
    USB-serial bridge) and confirm. The page opens the port at 115200 baud
    (8N1).
-3. The terminal shows the ECU's console output. You can also type commands in
-   the command bar; **Enter** sends the command.
-4. **Close** disconnects the port. If the ECU reboots or the cable is
+3. The panels above the terminal fill in automatically: the **Matter** panel
+   shows the 11-digit pairing code with a QR code, and the **Network** panel
+   shows the ECU's address and the WiFi network it is connected to. The
+   terminal shows the ECU's console output.
+4. Type commands in the command bar; **Enter** (or **Send**) sends the
+   command. **ESC** sends the raw 0x1B control character, which cancels a
+   running WiFi setup.
+5. **Close** disconnects the port. If the ECU reboots or the cable is
    unplugged, the page reconnects automatically — no new permission is
    needed.
 
@@ -304,18 +314,29 @@ Notes:
 - Only one program can hold the ECU's serial port at a time. If the HDM
   Device Manager's **USB Connect** tab (or another serial tool) has the port
   open, this page cannot connect, and vice versa.
-- **Reset ECU** reboots the ECU over the USB connection. It is disabled in
-  Chrome on macOS, where the required control signals are unavailable.
 
 ### Matter: pairing code and pairing mode
 
-The Matter buttons work on Matter-enabled ECUs; the ECU prints its response
-in the terminal.
+The **Matter** panel shows the ECU's 11-digit Matter pairing code and a QR
+code of it. The code is fetched automatically after connecting (and is also
+printed in the terminal), and the **refresh** button fetches it again. Use
+the **copy** button to paste the code into Home Assistant or Homey.
 
-- **Get Matter Pairing Code** — prints the ECU's 11-digit Matter pairing code
-  (`Matter pairing code: …`). This is the setup code you enter in Home
-  Assistant or Homey.
-- **Start Matter Pairing** — puts the ECU in Matter pairing mode: opens a
-  5-minute Matter commissioning window and prints the pairing code.
-  Commission the device within those 5 minutes (see
-  [Home Assistant](#home-assistant) or [Homey](#homey)).
+- **activate pairing** — puts the ECU in Matter pairing mode: opens a
+  5-minute Matter commissioning window and fetches the pairing code again.
+  The panel shows how long the window stays open. Commission the device
+  within those 5 minutes (see [Home Assistant](#home-assistant) or
+  [Homey](#homey)).
+
+The panel and buttons work on Matter-enabled ECUs; the ECU prints its
+response in the terminal.
+
+### WiFi settings
+
+The **WiFi settings** panel changes the WiFi credentials of the ECU: enter
+the new network name (SSID) and password (blank for an open network), then
+select **Set WiFi**. The ECU saves the credentials and connects to verify
+(up to 30 seconds); the status line reports success or failure. **Force set
+WiFi** saves the credentials first and connects afterwards — use it when the
+network is not reachable yet: if the connection fails, the ECU keeps the new
+credentials and keeps trying to reconnect.
