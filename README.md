@@ -28,7 +28,7 @@ Have **Home Assistant OS** or **Homey Pro** set up at home. If you still need to
    - **Captive portal.** When the Hydraloop has no connection to your router, it starts its own Wi-Fi network. On a phone or computer, join the network named `Hydraloop-…` or `Hydraloop`. Open the captive portal and copy the code shown under **Matter pairing code**. If the portal does not open automatically, open `http://192.168.4.1` in your browser while connected to the Hydraloop Wi-Fi network.
 
      **Note.** If your Hydraloop is already connected to your router, temporarily turn off the router. Unplug the Hydraloop for one minute, then plug it back in while the router is still off. The captive portal should show up within 2 minutes. Turn the router back on after copying the code from the captive portal.
-   - **USB serial console.** Connect the Hydraloop to a computer over USB and open the console in Chrome or Edge. Select **Connect** — the pairing code appears in the **Matter** panel (as text and as a QR code). See [USB serial console](#usb-serial-console).
+   - **USB serial console.** Connect the Hydraloop to a computer over USB and open the console in Chrome, Edge, or Firefox. Select **Connect** — the pairing code appears in the **Matter** panel (as text and as a QR code). See [USB serial console](#usb-serial-console).
 
 2. Connect the Hydraloop to the same local network as Home Assistant or Homey. Matter discovery needs IPv6 and multicast DNS on that network. If you used the captive portal, reconnect your phone or computer to your local network before continuing.
 
@@ -269,7 +269,7 @@ You can open the console from the hosted page at
 |---|---|
 | Chrome, Edge, Opera (desktop) | Yes (Chromium-based, Chrome 89+) |
 | Chrome for Android | Yes (148+) |
-| Firefox | Reported from 151+ — verify on your browser before relying on it |
+| Firefox | Yes (151+, desktop only) |
 | Safari (macOS/iOS) | No |
 | Firefox for Android | No |
 
@@ -293,8 +293,8 @@ on macOS and Windows.
 
 ### Use the console
 
-1. Open the console in Chrome or Edge — the hosted page or the local
-   `console/index.html` file — and select **Connect**.
+1. Open the console in Chrome, Edge, or Firefox — the hosted page or the
+   local `console/index.html` file — and select **Connect**.
 2. Choose the ECU's serial port in the port picker (usually a CP2102
    USB-serial bridge) and confirm. The page opens the port at 115200 baud
    (8N1).
